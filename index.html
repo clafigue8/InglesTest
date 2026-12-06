@@ -36,7 +36,8 @@
 </div></nav>
 
 <main class="wrap">
-  <section class="view" id="v-plan">
+  <section class="view" id="v-plan" hidden>
+    <div id="startbanner"></div>
     <div class="grid" style="display:grid;gap:10px">
       <h2>Tu rutina diaria</h2>
       <p class="intro">La constancia gana a la intensidad. Haz esta sesión 5 días por semana y marca las tareas de cada semana al completarlas.</p>
@@ -50,10 +51,25 @@
     <div id="phases" style="display:grid;gap:26px"></div>
   </section>
 
+  <section class="view" id="v-bienvenida" hidden>
+    <div class="panel welcome">
+      <span class="label">Bienvenida</span>
+      <h2>Primero, descubramos tu nivel real</h2>
+      <p class="intro">Un test adaptativo de 10 a 20 preguntas: si aciertas, la siguiente es más difícil; si fallas, más fácil. En unos 8 minutos sabrás tu nivel del MCER y en qué semana del plan te conviene empezar.</p>
+      <ul class="facts">
+        <li><b>Adaptativo</b><span>Cada pregunta se elige según tus respuestas anteriores.</span></li>
+        <li><b>Más que aciertos</b><span>Pesa la dificultad de cada pregunta y descuenta las respuestas al azar.</span></li>
+        <li><b>Tú decides</b><span>Al terminar, empiezas en tu nivel o desde la semana 1.</span></li>
+      </ul>
+      <div class="row">
+        <button class="btn" type="button" id="welcome-start">Empezar el test</button>
+        <button class="btn ghost" type="button" id="welcome-skip">Saltar y empezar desde la semana 1</button>
+      </div>
+    </div>
+  </section>
+
   <section class="view" id="v-test" hidden>
-    <div style="display:grid;gap:8px"><h2>Test de nivel</h2><p class="intro">15 preguntas de dificultad creciente (A2 → B2). Responde sin diccionario; al final verás tu nivel estimado y en qué semana del plan empezar.</p></div>
-    <div class="panel" id="testbox"></div>
-    <div id="testresult"></div>
+    <div id="testbox" style="display:grid;gap:16px"></div>
   </section>
 
   <section class="view" id="v-gramatica" hidden>

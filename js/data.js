@@ -18,23 +18,6 @@ export const PHASES=[
   {t:"Conectores y simulacro",g:11,tasks:["Estudia el tema y aprueba sus ejercicios","Escribe un ensayo de opinión (tarea B2)","Haz un examen de muestra de B2 First","Repite el Test de nivel","Planifica tus próximas 12 semanas"]}]}
 ];
 
-export const TEST=[
- ["A2","She ___ to work by bus every day.",["goes","go","going"],0],
- ["A2","There isn't ___ milk in the fridge.",["any","some","no"],0],
- ["A2","I ___ TV when you called me.",["was watching","watched","am watching"],0],
- ["A2","He's ___ than his brother.",["taller","more tall","tallest"],0],
- ["A2","This is the ___ film I've ever seen.",["best","better","most good"],0],
- ["B1","I've lived here ___ 2015.",["since","for","from"],0],
- ["B1","If I ___ you, I'd accept the offer.",["were","am","will be"],0],
- ["B1","The museum ___ on Mondays.",["is closed","closed","is closing"],0],
- ["B1","I'm not used to ___ up so early.",["getting","get","got"],0],
- ["B1","She asked me where I ___.",["lived","do live","live"],0],
- ["B2","If I had known, I ___ you.",["would have told","would tell","had told"],0],
- ["B2","His car is outside, so he ___ be at home.",["must","can","should"],0],
- ["B2","___ being tired, she finished the report.",["Despite","Although","However"],0],
- ["B2","I'd rather you ___ smoke in here.",["didn't","don't","won't"],0],
- ["B2","Hardly ___ arrived when it started to rain.",["had we","we had","did we"],0]
-];
 
 export const G=[
  {t:"Present perfect vs past simple",l:"B1",rule:"Usa el past simple para acciones terminadas en un momento concreto del pasado (yesterday, in 2010, last week). Usa el present perfect (have/has + participio) para experiencias sin fecha, acciones que continúan hasta hoy (for/since) o resultados que importan ahora.",ex:["I visited Rome in 2019. (fecha concreta)","I have visited Rome twice. (experiencia)","She has worked here since May. (sigue trabajando)"],trap:"Error típico: «I am living here since 2020». En inglés se dice «I have lived / have been living here since 2020».",q:[["I ___ to London three times.",["have been","went","was going"],"Experiencia sin fecha → present perfect."],["She ___ her keys yesterday.",["lost","has lost","have lost"],"«Yesterday» es un momento terminado → past simple."],["We ___ here since 2019.",["have lived","lived","live"],"«Since» + acción que continúa → present perfect."],["___ you ever ___ sushi?",["Have / tried","Did / try","Do / try"],"«Ever» pregunta por experiencias → present perfect."]]},
@@ -114,4 +97,60 @@ export const SCENES=[
  ["En el aeropuerto","You are an airline check-in agent. The student's flight is delayed and their bag is overweight. Be polite but realistic.","Good afternoon. Can I see your passport and booking, please?"],
  ["Problema en el hotel","You are a hotel receptionist. The student has a complaint about their room. Handle it professionally.","Good evening, how can I help you?"],
  ["Debate de opinión","You are a debate partner. Discuss a topic (social media, remote work, tourism). Challenge the student's opinions politely to make them justify and use B2 connectors.","Let's debate! Here's the topic: social media does more harm than good. Do you agree or disagree, and why?"]
+];
+
+// Banco de preguntas del test adaptativo.
+// lvl: nivel MCER de la pregunta · b: dificultad en la escala del modelo (A1≈-2.5, A2≈-1.25, B1≈0, B2≈1.25, C1≈2.5)
+// skill: "gramatica" | "vocabulario" | "lectura" · t: índice del tema de gramática (G) que evalúa, si aplica
+// opts: la primera opción es la correcta (se barajan al mostrarlas) · text: texto de lectura opcional
+export const BANK=[
+ {lvl:"A1",b:-2.7,skill:"gramatica",q:"She ___ from Mexico.",opts:["is","are","am","be"]},
+ {lvl:"A1",b:-2.6,skill:"gramatica",q:"I ___ coffee every morning.",opts:["drink","drinks","drinking","am drink"]},
+ {lvl:"A1",b:-2.5,skill:"vocabulario",q:"The opposite of «hot» is ___.",opts:["cold","tall","wet","slow"]},
+ {lvl:"A1",b:-2.4,skill:"gramatica",q:"___ you like pizza?",opts:["Do","Does","Are","Is"]},
+ {lvl:"A1",b:-2.3,skill:"vocabulario",q:"I go to the ___ to buy bread.",opts:["bakery","library","pharmacy","bank"]},
+ {lvl:"A1",b:-2.3,skill:"lectura",text:"Tom gets up at seven. He has breakfast with his sister and then he walks to school.",q:"How does Tom go to school?",opts:["On foot","By bus","By car","By bike"]},
+ {lvl:"A1",b:-2.2,skill:"gramatica",q:"There ___ two books on the table.",opts:["are","is","be","am"]},
+ {lvl:"A1",b:-2.1,skill:"gramatica",q:"He ___ work on Sundays.",opts:["doesn't","don't","isn't","not"]},
+ {lvl:"A2",b:-1.5,skill:"gramatica",q:"I ___ TV when you called me.",opts:["was watching","watched","am watching","watch"]},
+ {lvl:"A2",b:-1.5,skill:"gramatica",q:"She's ___ than her brother.",opts:["taller","more tall","tallest","the tallest"]},
+ {lvl:"A2",b:-1.4,skill:"gramatica",t:0,q:"We ___ to Paris last summer.",opts:["went","have gone","go","were go"]},
+ {lvl:"A2",b:-1.3,skill:"vocabulario",q:"I'm very ___ in history.",opts:["interested","interesting","interest","interests"]},
+ {lvl:"A2",b:-1.2,skill:"gramatica",q:"There isn't ___ milk left.",opts:["any","some","many","a"]},
+ {lvl:"A2",b:-1.2,skill:"gramatica",t:2,q:"I ___ visit my grandparents this weekend. I've already bought the train ticket.",opts:["am going to","will be","go to","would"]},
+ {lvl:"A2",b:-1.1,skill:"lectura",text:"Sign on a shop door: «Closed for lunch 1–2 pm».",q:"You arrive at 1:30 pm. What can you do?",opts:["Wait until 2 pm","Go in now","Come back tomorrow","Have lunch inside"]},
+ {lvl:"A2",b:-1.0,skill:"gramatica",t:3,q:"If it rains tomorrow, we ___ at home.",opts:["will stay","would stay","stayed","staying"]},
+ {lvl:"A2",b:-0.9,skill:"vocabulario",q:"Can you ___ me a favour?",opts:["do","make","give","take"]},
+ {lvl:"B1",b:-0.4,skill:"gramatica",t:0,q:"I've lived here ___ 2015.",opts:["since","for","from","during"]},
+ {lvl:"B1",b:-0.3,skill:"gramatica",t:0,q:"Have you ___ been to Japan?",opts:["ever","yet","already","still"]},
+ {lvl:"B1",b:-0.2,skill:"gramatica",t:7,q:"The woman ___ lives next door is a doctor.",opts:["who","which","whose","what"]},
+ {lvl:"B1",b:-0.2,skill:"vocabulario",q:"I ___ a mistake in the exam.",opts:["made","did","had","took"]},
+ {lvl:"B1",b:-0.1,skill:"gramatica",t:5,q:"This bridge ___ in 1890.",opts:["was built","built","has built","is building"]},
+ {lvl:"B1",b:0.0,skill:"gramatica",t:3,q:"If I ___ you, I'd accept the offer.",opts:["were","am","will be","have been"]},
+ {lvl:"B1",b:0.0,skill:"lectura",text:"«Sorry I couldn't come yesterday. My train was cancelled, so I'll try to visit you next week instead.»",q:"Why didn't the writer come?",opts:["There was a problem with transport","They forgot","They were ill","They didn't want to"]},
+ {lvl:"B1",b:0.1,skill:"gramatica",t:1,q:"When I was a child, I ___ play outside all day.",opts:["used to","am used to","use to","was used to"]},
+ {lvl:"B1",b:0.2,skill:"gramatica",t:9,q:"I really enjoy ___ in the evening.",opts:["reading","to read","read","to reading"]},
+ {lvl:"B1",b:0.2,skill:"vocabulario",q:"We had to ___ the meeting until Friday.",opts:["put off","put on","take off","give up"]},
+ {lvl:"B1",b:0.3,skill:"gramatica",t:5,q:"The results ___ next week.",opts:["will be announced","will announce","are announcing","announce"]},
+ {lvl:"B1",b:0.4,skill:"vocabulario",q:"Could you ___ the music down? It's too loud.",opts:["turn","put","get","take"]},
+ {lvl:"B1",b:0.5,skill:"gramatica",t:6,q:"\"Where do you live?\" → She asked me where I ___.",opts:["lived","did live","do live","was live"]},
+ {lvl:"B2",b:0.9,skill:"gramatica",t:6,q:"She said she ___ call me the next day.",opts:["would","will","can","shall"]},
+ {lvl:"B2",b:1.0,skill:"gramatica",t:9,q:"I'm looking forward to ___ you.",opts:["seeing","see","have seen","be seen"]},
+ {lvl:"B2",b:1.0,skill:"vocabulario",q:"She came ___ with a brilliant idea.",opts:["up","out","over","across"]},
+ {lvl:"B2",b:1.1,skill:"gramatica",t:4,q:"If I had known, I ___ you.",opts:["would have told","would tell","had told","will tell"]},
+ {lvl:"B2",b:1.1,skill:"vocabulario",q:"«Actually» means ___.",opts:["en realidad","actualmente","a veces","al final"]},
+ {lvl:"B2",b:1.2,skill:"gramatica",t:11,q:"___ being tired, she finished the report.",opts:["Despite","Although","However","Even though"]},
+ {lvl:"B2",b:1.2,skill:"vocabulario",q:"The film was so ___ that I fell asleep.",opts:["tedious","thrilling","gripping","hilarious"]},
+ {lvl:"B2",b:1.3,skill:"gramatica",t:8,q:"She ___ have read my email: she replied an hour ago.",opts:["must","can't","needn't","mustn't"]},
+ {lvl:"B2",b:1.3,skill:"gramatica",t:7,q:"My brother, ___ lives in Paris, is visiting us.",opts:["who","that","which","whose"]},
+ {lvl:"B2",b:1.4,skill:"gramatica",t:10,q:"I wish I ___ to the party last night.",opts:["had gone","went","would go","have gone"]},
+ {lvl:"B2",b:1.4,skill:"vocabulario",q:"We worked all weekend to ___ the deadline.",opts:["meet","win","arrive","achieve"]},
+ {lvl:"B2",b:1.5,skill:"lectura",text:"Although the new policy was meant to reduce traffic, critics argue that it has merely shifted congestion to nearby neighbourhoods.",q:"What do the critics think?",opts:["The problem has moved, not disappeared","The policy has reduced traffic","The policy was never applied","Nearby neighbourhoods support it"]},
+ {lvl:"B2",b:1.7,skill:"gramatica",t:4,q:"If he had taken that job, he ___ rich now.",opts:["would be","would have been","will be","had been"]},
+ {lvl:"C1",b:2.2,skill:"gramatica",q:"It's high time we ___ home.",opts:["went","go","will go","have gone"]},
+ {lvl:"C1",b:2.3,skill:"gramatica",q:"I'd rather you ___ smoke in here.",opts:["didn't","don't","won't","not"]},
+ {lvl:"C1",b:2.4,skill:"vocabulario",q:"Her argument doesn't ___ water.",opts:["hold","keep","carry","take"]},
+ {lvl:"C1",b:2.5,skill:"lectura",text:"The report stops short of blaming the minister, yet its findings leave little doubt about where responsibility lies.",q:"What does the report do?",opts:["It suggests the minister is responsible without saying so directly","It openly blames the minister","It shows the minister is innocent","It doesn't discuss responsibility"]},
+ {lvl:"C1",b:2.6,skill:"gramatica",q:"Hardly ___ arrived when it started to rain.",opts:["had we","we had","did we","we have"]},
+ {lvl:"C1",b:2.7,skill:"gramatica",q:"Not only ___ late, but he also forgot the tickets.",opts:["was he","he was","did he","he were"]}
 ];

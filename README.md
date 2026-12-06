@@ -6,8 +6,8 @@ Sitio web estático para subir tu nivel de inglés de A2/B1 a **B2** en 12 seman
 
 | Sección | Qué hace |
 |---|---|
-| **Plan** | 12 semanas en 3 fases (base B1, B1 avanzado y B2). Cada semana tiene 5 tareas que puedes marcar. Rutina diaria de 45 minutos. |
-| **Test de nivel** | 15 preguntas de A2 a B2. Estima tu nivel y te dice en qué semana empezar. |
+| **Test de nivel** | Lo primero que ve un estudiante nuevo. Test adaptativo de 10 a 20 preguntas (A1 a C1) que estima su nivel real. Al terminar elige: empezar en su nivel o desde la semana 1. |
+| **Plan** | 12 semanas en 3 fases (base B1, B1 avanzado y B2), empezando en la semana elegida. Las anteriores quedan como repaso opcional y se marcan las que conviene repasar. Rutina diaria de 45 minutos. |
 | **Gramática** | 12 temas clave de B1–B2 con explicación en español, ejemplos, error típico de hispanohablantes y ejercicios corregidos. |
 | **Vocabulario** | 44 tarjetas (phrasal verbs, collocations, false friends, conectores) con repetición espaciada (sistema Leitner) y pronunciación. |
 | **Escritura** | Tareas tipo examen Cambridge. Claude corrige tu texto: nivel, notas, errores explicados, texto corregido y consejos. |
@@ -16,13 +16,34 @@ Sitio web estático para subir tu nivel de inglés de A2/B1 a **B2** en 12 seman
 
 XP, racha y progreso se guardan en el `localStorage` del navegador.
 
+## Cómo funciona el test de nivel
+
+El test no cuenta aciertos sin más. Es un **test adaptativo** basado en un modelo de respuesta al ítem (3 parámetros):
+
+- Cada pregunta del banco (`BANK` en `js/data.js`) tiene una dificultad en una escala continua: A1 ≈ -2.5, A2 ≈ -1.25, B1 ≈ 0, B2 ≈ 1.25, C1 ≈ 2.5.
+- Empieza con una autoevaluación que solo sirve para elegir la primera pregunta.
+- Tras cada respuesta, se recalcula la habilidad estimada (estimación bayesiana). Acertar una pregunta difícil sube más que acertar una fácil, fallar una fácil baja más, y se descuenta el 25 % de probabilidad de acertar al azar. «No lo sé» cuenta como fallo sin azar, así que es más preciso que adivinar.
+- La siguiente pregunta es la que más información aporta en la habilidad estimada, alternando gramática, vocabulario y lectura y evitando repetir tema.
+- Termina cuando la estimación es precisa (mínimo 10 preguntas, máximo 20).
+- El resultado incluye el nivel (con «+» en el tercio alto de A2, B1 y B2), la seguridad de la estimación, el nivel aproximado por destreza, los temas que conviene reforzar, un aviso si hay respuestas incoherentes (posible azar) y la semana recomendada para empezar.
+
+Las dificultades están asignadas según los descriptores del MCER, no calibradas con datos reales de estudiantes. El test orienta: no sustituye a un examen oficial.
+
+Para comprobar el algoritmo con estudiantes simulados:
+
+```bash
+node tests/placement.test.mjs
+```
+
 ## Estructura
 
 ```
 index.html        página principal
 css/styles.css    estilos (tema claro y oscuro)
-js/data.js        contenido del curso: plan, test, gramática, tarjetas, tareas, situaciones
+js/data.js        contenido: plan, banco de preguntas del test, gramática, tarjetas, tareas, situaciones
 js/app.js         lógica de la interfaz
+js/placement.js   motor del test adaptativo
+tests/            simulación que valida el test
 js/claude.js      conexión con la API de Claude (corrección y tutor)
 ```
 
