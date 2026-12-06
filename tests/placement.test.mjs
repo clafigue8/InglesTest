@@ -20,10 +20,10 @@ const guesser = () => (Math.random() < 0.25 ? "ok" : "wrong");
 
 let failed = 0;
 const N = 300;
-for (const t of [-2.5, -1.2, 0, 1.2, 2.4]) {
+for (const t of [-2.5, -1.2, 0, 1.2, 2.4, 3.7]) {
   let within1 = 0, items = 0;
   for (let k = 0; k < N; k++) {
-    const r = simulate(t, [-2, -1, 0, 1, 2][k % 5], modelAnswer);
+    const r = simulate(t, [-2, -1, 0, 1, 2, 3][k % 6], modelAnswer);
     items += r.n;
     if (Math.abs(r.levelIndex - P.levelOf(t).index) <= 1) within1++;
   }

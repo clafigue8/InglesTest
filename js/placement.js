@@ -1,7 +1,7 @@
 // Test de nivel adaptativo (Computerized Adaptive Testing).
 //
 // Cada pregunta tiene una dificultad `b` en una escala continua donde
-// A1≈-2.5, A2≈-1.25, B1≈0, B2≈1.25, C1≈2.5. La habilidad del estudiante (θ)
+// A1≈-2.5, A2≈-1.25, B1≈0, B2≈1.25, C1≈2.5, C2≈3.75. La habilidad del estudiante (θ)
 // se estima con un modelo de respuesta al ítem de 3 parámetros:
 //   P(acierto | θ) = c + (1 - c) / (1 + e^(-a(θ - b)))
 // donde `c` es la probabilidad de acertar al azar (1 de 4 opciones).
@@ -19,12 +19,12 @@ export const C = 0.25;           // azar con 4 opciones
 export const MIN_ITEMS = 10;
 export const MAX_ITEMS = 20;
 export const TARGET_SD = 0.5;    // precisión con la que se da por terminado
-export const LEVEL_CUTS = [-1.875, -0.625, 0.625, 1.875]; // A1|A2|B1|B2|C1
-export const LEVEL_NAMES = ["A1", "A2", "B1", "B2", "C1"];
+export const LEVEL_CUTS = [-1.875, -0.625, 0.625, 1.875, 3.125]; // A1|A2|B1|B2|C1|C2
+export const LEVEL_NAMES = ["A1", "A2", "B1", "B2", "C1", "C2"];
 export const SKILL_NAMES = { gramatica: "Gramática", vocabulario: "Vocabulario", lectura: "Comprensión lectora" };
 
 const GRID = [];
-for (let x = -4; x <= 4.0001; x += 0.05) GRID.push(+x.toFixed(2));
+for (let x = -4; x <= 5.0001; x += 0.05) GRID.push(+x.toFixed(2));
 
 function logistic(z) { return 1 / (1 + Math.exp(-z)); }
 
@@ -71,7 +71,7 @@ export function estimate(responses, priorMean, priorSd) {
   return { theta: mean, sd: Math.sqrt(v), post };
 }
 
-/** Nivel MCER de una θ, con «+» en el tercio alto de A2, B1 y B2. */
+/** Nivel MCER de una θ, con «+» en el tercio alto de A2, B1, B2 y C1. */
 export function levelOf(theta) {
   let i = 0;
   while (i < LEVEL_CUTS.length && theta >= LEVEL_CUTS[i]) i++;
@@ -128,7 +128,9 @@ export function startWeekFor(theta) {
     case "B1+": return 5;
     case "B2": return 9;
     case "B2+": return 11;
-    default: return 12; // C1
+    case "C1": return 13;
+    case "C1+": return 15;
+    default: return 16; // C2
   }
 }
 
