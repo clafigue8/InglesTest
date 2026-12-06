@@ -1,0 +1,16 @@
+{
+  "name": "inglestest",
+  "private": true,
+  "type": "module",
+  "description": "Sitio estático. Node solo hace falta para compilar Firebase y ejecutar las pruebas.",
+  "scripts": {
+    "build:firebase": "esbuild tools/firebase-entry.js --bundle --format=esm --minify --target=es2020 --outfile=js/vendor/firebase.js",
+    "test": "node tests/placement.test.mjs && node tests/practice.test.mjs",
+    "emulators": "firebase emulators:start --project demo-inglestest"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "firebase": "13.4.0",
+    "firebase-tools": "15.38.1"
+  }
+}

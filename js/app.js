@@ -2,11 +2,12 @@ import { PHASES, BANK, G, V, V2, TR, CATS, PROMPTS, SCENES } from "./data.js";
 import * as X from "./practice.js";
 import * as P from "./placement.js";
 import { ask, getKey, setKey, errorText, MODEL } from "./claude.js";
+import * as cloud from "./cloud.js";
 
 var LS="rutab2:v1";
 var S={xp:0,days:[],plan:{},level:null,grammar:{},cards:{},cat:"Todas",onboarded:false,startWeek:1,test:null,mode:"estandar",minutes:0,review:[],history:[],myCards:[],cardDir:"en-es"};
 try{var raw=localStorage.getItem(LS);if(raw){var o=JSON.parse(raw);for(var k in o)S[k]=o[k];if(o.onboarded===undefined&&(o.level||o.xp>0))S.onboarded=true;}}catch(e){}
-function save(){try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}}
+function save(){S.updatedAt=Date.now();try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}queueSync();}
 function $(id){return document.getElementById(id);}
 function el(tag,attrs,kids){var n=document.createElement(tag);if(attrs)for(var a in attrs){if(a==="text")n.textContent=attrs[a];else if(a==="cls")n.className=attrs[a];else if(a.slice(0,2)==="on")n.addEventListener(a.slice(2),attrs[a]);else n.setAttribute(a,attrs[a]);}(kids||[]).forEach(function(c){if(c!=null)n.appendChild(typeof c==="string"?document.createTextNode(c):c);});return n;}
 /* ---------- Textos largos plegados tras un icono de librito con lápiz ---------- */
@@ -53,7 +54,7 @@ function renderRoutine(){
 }
 function modeSeg(onPick){
   var seg=el("div",{cls:"seg",role:"group","aria-label":"Ritmo de estudio"});
-  ["estandar","intensivo"].forEach(function(k){seg.appendChild(el("button",{type:"button","aria-pressed":String(modeKey()===k),onclick:function(){S.mode=k;save();onPick&&onPick(k);}},[el("b",{text:X.MODES[k].name}),el("span",{text:X.MODES[k].daily})]));});
+  ["estandar","intensivo"].forEach(function(k){seg.appendChild(el("button",{type:"button","aria-pressed":String(modeKey()===k),onclick:function(){S.mode=k;save();track("mode",{mode:k});onPick&&onPick(k);}},[el("b",{text:X.MODES[k].name}),el("span",{text:X.MODES[k].daily})]));});
   return seg;
 }
 function fmtWeeks(w){if(w<=8)return "~"+w+(w===1?" semana":" semanas");var m=Math.round(w/4.3);return "~"+m+" meses";}
@@ -75,7 +76,7 @@ function renderHours(){
   }else stats.appendChild(el("div",{},[el("span",{cls:"label",text:"Siguiente nivel"}),el("b",{text:"Haz el test"})]));
   kids.push(stats);
   var logRow=el("div",{cls:"row"},[el("span",{cls:"note",text:"Estudié fuera del sitio:"})]);
-  [[15,"+15 min"],[30,"+30 min"],[60,"+1 h"]].forEach(function(x){logRow.appendChild(el("button",{cls:"btn ghost",type:"button",text:x[1],onclick:function(){logMin(x[0]);addXP(Math.round(x[0]/5));renderHours();}}));});
+  [[15,"+15 min"],[30,"+30 min"],[60,"+1 h"]].forEach(function(x){logRow.appendChild(el("button",{cls:"btn ghost",type:"button",text:x[1],onclick:function(){logMin(x[0]);addXP(Math.round(x[0]/5));track("hours_logged",{min:x[0]});renderHours();}}));});
   kids.push(logRow);
   var panel=el("div",{cls:"panel",style:"display:grid;gap:12px"},kids);b.appendChild(panel);foldAfter(head,expl,"Por qué estas horas");
 }
@@ -110,7 +111,7 @@ function renderPlan(){
       var ul=el("ul");
       tasks.forEach(function(t,ti){
         var cb=el("input",{type:"checkbox",id:"t"+key+"-"+ti});cb.checked=!!done[ti];
-        cb.addEventListener("change",function(){var arr=S.plan[key]||[];arr[ti]=cb.checked;S.plan[key]=arr;if(cb.checked)addXP(15);save();renderPlan();renderStats();});
+        cb.addEventListener("change",function(){var arr=S.plan[key]||[];arr[ti]=cb.checked;S.plan[key]=arr;if(cb.checked)addXP(15);save();track("task",{unit:n,task:t.slice(0,80),done:cb.checked});renderPlan();renderStats();});
         ul.appendChild(el("li",{cls:(done[ti]?"done":"")+(ti>=w.tasks.length?" extra":"")},[el("label",{for:"t"+key+"-"+ti},[cb,el("span",{text:t})])]));
       });
       ul.appendChild(el("li",{},[el("a",{href:"#gramatica",text:"Abrir el tema de gramática →",onclick:function(){S.gsel=w.g;save();}})]));
@@ -158,10 +159,12 @@ function finishTest(){
   var r=P.summarize(BANK,T.asked,T.prior);r.date=today();
   T.result=r;T.phase="done";
   r.day=X.dayNumber();S.history=S.history||[];S.history.push({day:r.day,theta:r.theta,level:r.level,kind:"test"});S.minutesAtTest=S.minutes||0;S.lastCheck=r.day;
+  track("test",{level:r.level,n:r.n,correct:r.correct,confidence:r.confidence});
   S.test=r;S.level=r.level;S.lastAnswers=T.asked.map(function(a){return{idx:a.idx,result:a.result,picked:a.picked||null};});
   addXP(r.correct*5);save();renderStats();renderTestView();window.scrollTo(0,0);
 }
 function chooseStart(week){
+  track("start",{unit:week,mode:modeKey()});
   S.startWeek=week;S.onboarded=true;S.openWeek=keyOfWeek(week);save();
   renderPlan();renderStats();location.hash="#plan";
 }
@@ -362,7 +365,7 @@ function renderDictation(box){
   sel.addEventListener("change",function(){S.dictLevel=sel.value;save();dictCur=null;renderPractice();});
   var hint=el("p",{text:"Escucha las veces que necesites y escribe exactamente lo que oyes, con todas las palabras. Entrena el oído y la ortografía a la vez; si fallas, la frase vuelve en tu repaso."});
   var head=el("h3",{text:"Dictado"});
-  var task=writeTask({accepted:[item.text],placeholder:"Escribe lo que oyes…",allowOverride:false,onDone:function(ok){logMin(1);S.dictDone=(S.dictDone||0)+1;if(ok){addXP(8);}else{mistake({key:"d:"+item.id,kind:"d",ref:item.id});addXP(0);}}});
+  var task=writeTask({accepted:[item.text],placeholder:"Escribe lo que oyes…",allowOverride:false,onDone:function(ok){logMin(1);S.dictDone=(S.dictDone||0)+1;track("dictation",{ok:ok,level:item.lvl});if(ok){addXP(8);}else{mistake({key:"d:"+item.id,kind:"d",ref:item.id});addXP(0);}}});
   var panel=el("div",{cls:"panel",style:"display:grid;gap:12px"},[
     el("div",{cls:"row",style:"justify-content:space-between"},[head,el("label",{cls:"row note"},[document.createTextNode("Nivel "),sel])]),
     hint,
@@ -410,7 +413,7 @@ function renderReview(box){
   }else{unMistake(key);RV.i++;renderReview(box);return;}
   kids.push(task);
   if(topic!=null)kids.push(el("p",{cls:"note"},[document.createTextNode("Tema: "),el("a",{href:"#gramatica",text:G[topic].t,onclick:function(){S.gsel=topic;save();}})]));
-  next.addEventListener("click",function(){X.gradeReview(S.review,key,!!verdict,X.dayNumber());if(verdict)RV.ok++;logMin(1);addXP(verdict?6:0);RV.i++;renderBadge();renderPractice();});
+  next.addEventListener("click",function(){X.gradeReview(S.review,key,!!verdict,X.dayNumber());track("review",{kind:q.kind,ok:!!verdict});if(verdict)RV.ok++;logMin(1);addXP(verdict?6:0);RV.i++;renderBadge();renderPractice();});
   kids.push(el("div",{cls:"row"},[next]));
   box.appendChild(el("div",{cls:"panel qcard"},kids));
   if(q.kind!=="d")task.focusInput();
@@ -426,7 +429,7 @@ function wAnswer(result,picked){
   if(P.shouldStop(W.asked.length,W.est.sd,P.WEEKLY))wFinish();else wNext();
 }
 function wFinish(){
-  var r=P.summarize(BANK,W.asked,W.prior),prev=currentTheta();
+  var r=P.summarize(BANK,W.asked,W.prior),prev=currentTheta();track("control",{level:r.level,n:r.n,correct:r.correct});
   S.history=S.history||[];S.history.push({day:X.dayNumber(),theta:r.theta,level:r.level,kind:"control"});
   S.level=r.level;S.lastCheck=X.dayNumber();
   W={phase:"done",r:r,prev:prev};addXP(r.correct*3);save();renderStats();renderPlan();renderPractice();window.scrollTo(0,0);
@@ -517,7 +520,7 @@ function renderLesson(){
         Array.prototype.forEach.call(opts.children,function(c,ci){c.disabled=true;if(ord[ci].ok)c.classList.add("right");});
         if(!op.ok)b.classList.add("wrong");
         why.textContent=q[2];why.hidden=false;
-        if(answered===g.q.length){var best=S.grammar[i];if(best==null||right>best)S.grammar[i]=right;save();renderGlist();scoreEl.textContent="Resultado: "+right+"/4. "+(right===4?"¡Perfecto! Tema dominado.":"Repasa la explicación y vuelve a intentarlo.");scoreEl.style.fontWeight="600";}
+        if(answered===g.q.length){track("grammar_quiz",{topic:g.t,score:right});var best=S.grammar[i];if(best==null||right>best)S.grammar[i]=right;save();renderGlist();scoreEl.textContent="Resultado: "+right+"/4. "+(right===4?"¡Perfecto! Tema dominado.":"Repasa la explicación y vuelve a intentarlo.");scoreEl.style.fontWeight="600";}
       });
       opts.appendChild(b);
     });
@@ -530,7 +533,7 @@ function renderLesson(){
     TR[i].forEach(function(t,j){
       var k="t:"+i+":"+j;
       wbox.appendChild(el("div",{cls:"q"},[el("p",{cls:"qtext es",text:(j+1)+". "+t.es}),writeTask({prompt:t.es,accepted:t.en,allowClaude:true,
-        onDone:function(ok){logMin(1);if(ok)addXP(12);else mistake({key:k,kind:"t",ref:[i,j]});},
+        onDone:function(ok){logMin(1);track("sentence",{topic:g.t,ok:ok});if(ok)addXP(12);else mistake({key:k,kind:"t",ref:[i,j]});},
         onChange:function(ok){if(ok){unMistake(k);addXP(12);}}})]));
     });
     box.appendChild(wh);box.appendChild(wp);box.appendChild(wbox);
@@ -626,7 +629,7 @@ async function correct(){
   var prompt="Eres un examinador experto de Cambridge English. Un estudiante hispanohablante de inglés (nivel estimado: "+(S.level||"desconocido")+") ha escrito este texto.\n\nTAREA ("+p[0]+", "+p[3]+" palabras): "+p[2]+"\n\nTEXTO DEL ESTUDIANTE:\n\"\"\"\n"+text+"\n\"\"\"\n\nEvalúalo. nivel: A2, B1, B1+, B2, B2+, C1, C1+ o C2. resumen: 2 frases en español. puntos: Contenido, Organizacion, Gramatica y Vocabulario de 1 a 5. errores: como máximo los 10 más importantes, con el fragmento exacto, la corrección y una explicación breve en español. texto_corregido: el texto completo corregido manteniendo el estilo del estudiante. mejoras_b2: 3 sugerencias en español para subir al siguiente nivel, con ejemplos en inglés.";
   try{
     var raw=await ask({messages:[{role:"user",content:prompt}],effort:"medium",schema:FEEDBACK_SCHEMA});
-    renderFeedback(JSON.parse(raw));logMin(15);addXP(30);
+    var fbr=JSON.parse(raw);renderFeedback(fbr);logMin(15);addXP(30);track("essay",{task:p[1],level:fbr.nivel,words:wc()});
   }catch(e){fb.innerHTML="";fb.appendChild(el("p",{cls:"note",text:errorText(e&&e.code)}));}
   finally{btn.disabled=false;}
 }
@@ -668,7 +671,7 @@ async function send(ev){
   var bubble=addMsg("bot","…");$("send").disabled=true;chatCtl=new AbortController();
   try{
     var text=await ask({system:rules(),messages:turns.slice(),effort:"low",signal:chatCtl.signal,onText:function(full){bubble.firstChild.textContent=full.split(/\n-{3,}/)[0];}});
-    turns.push({role:"assistant",content:text});bubble.remove();addMsg("bot",text);logMin(1.5);addXP(5);
+    turns.push({role:"assistant",content:text});bubble.remove();addMsg("bot",text);logMin(1.5);addXP(5);track("chat",{scene:SCENES[sceneIdx()][0]});
     if(turns.length>26)turns=turns.slice(0,2).concat(turns.slice(-24));
   }catch(e){bubble.remove();turns.pop();if(e&&e.code!=="cancelled")addMsg("bot","("+errorText(e&&e.code)+")");}
   finally{$("send").disabled=false;}
@@ -692,13 +695,185 @@ function initMic(){
   mic.addEventListener("click",function(){if(on){rec.stop();return;}try{rec.start();on=true;mic.textContent="Parar";}catch(err){}});
 }
 
+
+/* ---------- Cuentas y sincronización ---------- */
+var cloudUser=null,amAdmin=false,syncReady=false,syncTimer=null,syncMsg="",pendingChoice=null,authMode="entrar";
+function setIntent(type,method){try{sessionStorage.setItem(LS+":intent",JSON.stringify({type:type,method:method}));}catch(e){}}
+function takeIntent(){try{var v=sessionStorage.getItem(LS+":intent");sessionStorage.removeItem(LS+":intent");return v?JSON.parse(v):null;}catch(e){return null;}}
+function track(type,detail){if(syncReady)cloud.track(type,detail);}
+function summary(){return{level:S.level||null,xp:S.xp||0,minutes:S.minutes||0,mode:modeKey(),startWeek:startWeek(),planPct:planPct(),streak:streak(),reviewQueue:(S.review||[]).length,checks:(S.history||[]).length};}
+function queueSync(){if(!syncReady)return;clearTimeout(syncTimer);syncTimer=setTimeout(pushNow,2500);}
+function pushNow(){
+  clearTimeout(syncTimer);syncTimer=null;if(!syncReady)return Promise.resolve();
+  setSync("Guardando…");
+  return cloud.saveState(S,summary()).then(function(){setSync("Guardado en tu cuenta a las "+new Date().toLocaleTimeString("es", {hour:"2-digit",minute:"2-digit"}));})
+    .catch(function(){setSync("Sin conexión: se guardará cuando vuelva internet.");});
+}
+function setSync(m){syncMsg=m;var n=$("syncmsg");if(n)n.textContent=m;var h=$("acctbtn");if(h)h.title=m;}
+function hasProgress(st){return !!st&&((st.xp||0)>0||!!st.test||!!st.onboarded);}
+function applyRemote(st){
+  if(cloudUser)st.uid=cloudUser.uid;
+  try{localStorage.setItem(LS,JSON.stringify(st));}catch(e){}
+  location.reload();
+}
+function wipeLocal(){try{localStorage.removeItem(LS);localStorage.removeItem(LS+":draft");}catch(e){}}
+function onUser(u){
+  cloudUser=u;syncReady=false;amAdmin=false;pendingChoice=null;renderAcctBtn();
+  if(!u){renderAccount();route();return;}
+  cloud.loadState().then(function(remote){
+    var rs=remote&&remote.state;
+    if(!rs){S.uid=u.uid;syncReady=true;save();pushNow();}
+    else if(S.uid===u.uid){
+      if((remote.updatedAt||0)>(S.updatedAt||0)+1000){applyRemote(rs);return;}
+      syncReady=true;if((S.updatedAt||0)>(remote.updatedAt||0)+1000)pushNow();else setSync("Tu progreso está al día.");
+    }
+    else if(S.uid&&S.uid!==u.uid){applyRemote(rs);return;}
+    else if(hasProgress(S)&&hasProgress(rs)){pendingChoice=rs;renderAccount();if(location.hash!=="#cuenta")location.hash="#cuenta";return;}
+    else if(hasProgress(S)){S.uid=u.uid;syncReady=true;save();pushNow();}
+    else{applyRemote(rs);return;}
+    var it=takeIntent();track(it?it.type:"visit",it?{method:it.method}:{});
+    renderAccount();
+    return cloud.isAdmin().then(function(a){amAdmin=a;renderAcctBtn();});
+  }).catch(function(e){setSync("No se pudo leer tu progreso de la nube: "+((e&&e.code)||"error"));renderAccount();});
+}
+function renderAcctBtn(){
+  var t=$("tab-cuenta");if(t){t.hidden=!cloud.enabled;t.textContent=cloudUser?"Mi cuenta":"Entrar";}
+  var a=$("tab-admin");if(a)a.hidden=!amAdmin;
+  var w=$("welcome-login");if(w)w.hidden=!cloud.enabled||!!cloudUser;
+}
+function renderAccount(){
+  var box=$("accountbox");if(!box)return;box.innerHTML="";
+  if(!cloud.enabled){box.appendChild(el("div",{cls:"panel"},[el("p",{text:"Las cuentas no están activadas en este sitio. Tu progreso se guarda solo en este navegador."})]));return;}
+  if(pendingChoice){
+    var rs=pendingChoice;
+    box.appendChild(el("div",{cls:"panel",style:"display:grid;gap:12px"},[
+      el("h3",{text:"¿Qué progreso quieres conservar?"}),
+      el("p",{text:"Tu cuenta ya tiene progreso guardado y este navegador también tiene progreso sin cuenta."}),
+      el("div",{cls:"choices"},[
+        el("button",{cls:"choice primary",type:"button",onclick:function(){pendingChoice=null;applyRemote(rs);}},[el("span",{cls:"label",text:"Recomendado"}),el("b",{text:"El de mi cuenta"}),el("span",{text:"Nivel "+(rs.level||"—")+" · "+(rs.xp||0)+" XP · "+((rs.minutes||0)/60).toFixed(1)+" h"})]),
+        el("button",{cls:"choice",type:"button",onclick:function(){pendingChoice=null;S.uid=cloudUser.uid;syncReady=true;save();pushNow();var it=takeIntent();track(it?it.type:"visit",it?{method:it.method}:{});renderAccount();cloud.isAdmin().then(function(a){amAdmin=a;renderAcctBtn();});}},[el("span",{cls:"label",text:"Reemplaza el de la cuenta"}),el("b",{text:"El de este navegador"}),el("span",{text:"Nivel "+(S.level||"—")+" · "+(S.xp||0)+" XP · "+((S.minutes||0)/60).toFixed(1)+" h"})])
+      ])
+    ]));
+    return;
+  }
+  if(cloudUser){
+    var name=cloudUser.displayName||cloudUser.email;
+    var kids=[el("span",{cls:"label",text:"Sesión iniciada"}),el("h3",{text:name}),cloudUser.displayName?el("p",{cls:"note",text:cloudUser.email}):null,
+      el("p",{cls:"note",id:"syncmsg",text:syncMsg||"Conectando…"}),
+      el("p",{text:"Tu progreso se guarda en tu cuenta. Entra con el mismo email en cualquier ordenador o móvil y seguirás donde lo dejaste."}),
+      el("div",{cls:"row"},[
+        el("button",{cls:"btn",type:"button",text:"Guardar ahora",onclick:pushNow}),
+        el("button",{cls:"btn ghost",type:"button",text:"Cerrar sesión",onclick:function(){
+          var go=function(){track("logout",{});cloud.signOut().then(function(){wipeLocal();location.hash="";location.reload();});};
+          if(syncReady)pushNow().then(go);else go();}})
+      ]),
+      el("p",{cls:"note",text:"Al cerrar sesión se borra el progreso de este navegador (queda guardado en tu cuenta). Útil en ordenadores compartidos."})];
+    if(amAdmin)kids.push(el("a",{cls:"btn ghost",href:"#admin",text:"Panel de administración"}));
+    var del=el("details",{cls:"review"},[el("summary",{text:"Privacidad y borrar la cuenta"}),
+      el("p",{cls:"note",text:"Se guarda tu progreso y un registro de tu actividad en el sitio (ejercicios, resultados, tiempo de estudio). Lo ven tú y el administrador del sitio, y sirve para seguir tu avance. Tu clave de API de Claude no se sube nunca."}),
+      el("p",{cls:"note",text:"Identificador de usuario: "+cloudUser.uid}),
+      el("button",{cls:"btn ghost",type:"button",text:"Borrar mi cuenta y todos mis datos",onclick:function(ev){
+        if(!window.confirm("¿Borrar tu cuenta y todo tu progreso guardado? No se puede deshacer."))return;
+        ev.currentTarget.disabled=true;syncReady=false;
+        cloud.deleteAccount().then(function(){wipeLocal();location.hash="";location.reload();}).catch(function(e){setSync(cloud.authError(e));renderAccount();});
+      }})]);
+    kids.push(del);
+    box.appendChild(el("div",{cls:"panel",style:"display:grid;gap:10px"},kids));return;
+  }
+  var seg=el("div",{cls:"seg",role:"group","aria-label":"Entrar o crear cuenta"});
+  [["entrar","Entrar","Ya tengo cuenta"],["crear","Crear cuenta","Es gratis"]].forEach(function(m){seg.appendChild(el("button",{type:"button","aria-pressed":String(authMode===m[0]),onclick:function(){authMode=m[0];renderAccount();}},[el("b",{text:m[1]}),el("span",{text:m[2]})]));});
+  var msg=el("p",{cls:"note",role:"status"});
+  var nameI=el("input",{type:"text",id:"au-name",placeholder:"Tu nombre",autocomplete:"name","aria-label":"Tu nombre"});
+  var emailI=el("input",{type:"email",id:"au-email",placeholder:"Email",autocomplete:"email",required:"","aria-label":"Email"});
+  var passI=el("input",{type:"password",id:"au-pass",placeholder:authMode==="crear"?"Contraseña (mínimo 6 caracteres)":"Contraseña",autocomplete:authMode==="crear"?"new-password":"current-password",required:"","aria-label":"Contraseña"});
+  var submit=el("button",{cls:"btn",text:authMode==="crear"?"Crear cuenta":"Entrar"});
+  var form=el("form",{cls:"authform"},[authMode==="crear"?nameI:null,emailI,passI,submit]);
+  function busy(b){Array.prototype.forEach.call(box.querySelectorAll("button,input"),function(x){x.disabled=b;});}
+  form.addEventListener("submit",function(e){e.preventDefault();busy(true);msg.textContent="Un momento…";
+    var pr=authMode==="crear"?cloud.signUp(emailI.value.trim(),passI.value,nameI.value.trim()):cloud.signIn(emailI.value.trim(),passI.value);
+    setIntent(authMode==="crear"?"signup":"login","email");
+    pr.then(function(){msg.textContent="";}).catch(function(err){busy(false);msg.textContent=cloud.authError(err);});
+  });
+  var google=el("button",{cls:"btn ghost",type:"button",text:"Continuar con Google",onclick:function(){busy(true);msg.textContent="";setIntent("login","google");cloud.signInGoogle().catch(function(err){busy(false);msg.textContent=cloud.authError(err);});}});
+  var forgot=el("button",{cls:"linkbtn",type:"button",text:"¿Olvidaste la contraseña?",onclick:function(){var em=emailI.value.trim();if(!em){msg.textContent="Escribe tu email arriba y vuelve a pulsar.";return;}cloud.resetPassword(em).then(function(){msg.textContent="Te hemos enviado un email para cambiar la contraseña.";}).catch(function(err){msg.textContent=cloud.authError(err);});}});
+  box.appendChild(el("div",{cls:"panel",style:"display:grid;gap:12px"},[
+    el("h3",{text:"Guarda tu progreso en una cuenta"}),
+    el("p",{cls:"note",text:"Con una cuenta, tu nivel, tu plan, tus errores y tus horas se guardan en la nube y puedes seguir desde cualquier ordenador o móvil. Si ya tienes progreso en este navegador, se sube a tu cuenta."}),
+    seg,form,el("div",{cls:"row"},[google,authMode==="entrar"?forgot:null]),msg,
+    el("p",{cls:"note",text:"Se guarda tu progreso y un registro de tu actividad en el sitio (ejercicios y resultados), visible para ti y para el administrador del sitio."})
+  ]));
+}
+
+/* ---------- Panel de administración ---------- */
+var EVENT_NAMES={visit:"Entró en el sitio",login:"Inició sesión",signup:"Creó su cuenta",logout:"Cerró sesión",test:"Test de nivel",start:"Eligió punto de partida",control:"Control semanal",grammar_quiz:"Ejercicios de gramática",sentence:"Frase escrita",dictation:"Dictado",review:"Repaso de error",essay:"Texto corregido",chat:"Mensaje al tutor",task:"Tarea del plan",mode:"Cambió de ritmo",hours_logged:"Registró horas fuera"};
+function fmtDate(d){return d?d.toLocaleDateString("es", {day:"2-digit",month:"short"})+" "+d.toLocaleTimeString("es", {hour:"2-digit",minute:"2-digit"}):"—";}
+function eventText(e){
+  var d=e.detail||{},parts=[];
+  if(d.level)parts.push("nivel "+d.level);
+  if(d.n!=null&&d.correct!=null)parts.push(d.correct+"/"+d.n+" correctas");
+  if(d.score!=null)parts.push(d.score+"/4");
+  if(d.topic)parts.push(d.topic);
+  if(d.ok!=null)parts.push(d.ok?"correcto":"fallo");
+  if(d.kind)parts.push({g:"gramática",t:"frase",d:"dictado"}[d.kind]||d.kind);
+  if(d.unit!=null)parts.push("unidad "+d.unit);
+  if(d.task)parts.push((d.done?"✓ ":"✗ ")+d.task);
+  if(d.mode)parts.push(d.mode);
+  if(d.min)parts.push("+"+d.min+" min");
+  if(d.scene)parts.push(d.scene);
+  if(d.task&&d.words)parts.push(d.words+" palabras");
+  if(d.method)parts.push(d.method);
+  return parts.join(" · ");
+}
+var adminSel=null;
+function renderAdmin(){
+  var box=$("adminbox");box.innerHTML="";
+  if(!amAdmin){box.appendChild(el("p",{cls:"note",text:"Solo para administradores."}));return;}
+  var status=el("p",{cls:"note",text:"Cargando usuarios…"});box.appendChild(status);
+  cloud.listUsers().then(function(users){
+    status.remove();
+    var now=Date.now(),week=users.filter(function(u){return u.lastActive&&now-u.lastActive.getTime()<7*864e5;}).length;
+    var hours=users.reduce(function(a,u){return a+(u.summary.minutes||0);},0)/60;
+    var st=el("div",{cls:"scores"},[
+      el("div",{},[el("span",{cls:"label",text:"Usuarios"}),el("b",{text:String(users.length)})]),
+      el("div",{},[el("span",{cls:"label",text:"Activos 7 días"}),el("b",{text:String(week)})]),
+      el("div",{},[el("span",{cls:"label",text:"Horas totales"}),el("b",{text:hours.toFixed(1)})])
+    ]);
+    box.appendChild(el("div",{cls:"panel",style:"display:grid;gap:12px"},[el("h3",{text:"Resumen"}),st]));
+    var tbl=el("table",{cls:"utable"});
+    tbl.appendChild(el("thead",{},[el("tr",{},["Usuario","Nivel","Horas","Plan","Última vez"].map(function(h){return el("th",{text:h});}))]));
+    var tb=el("tbody");
+    users.forEach(function(u){
+      var tr=el("tr",{cls:adminSel===u.uid?"sel":"",tabindex:"0",onclick:function(){adminSel=u.uid;renderAdmin();},onkeydown:function(e){if(e.key==="Enter"){adminSel=u.uid;renderAdmin();}}},[
+        el("td",{},[el("b",{text:u.name||u.email||u.uid.slice(0,8)}),u.name?el("span",{cls:"note",text:" "+u.email}):null]),
+        el("td",{text:u.summary.level||"—"}),el("td",{text:((u.summary.minutes||0)/60).toFixed(1)}),el("td",{text:(u.summary.planPct||0)+"%"}),el("td",{text:fmtDate(u.lastActive)})]);
+      tb.appendChild(tr);
+    });
+    tbl.appendChild(tb);
+    box.appendChild(el("div",{cls:"panel",style:"display:grid;gap:10px"},[el("h3",{text:"Usuarios"}),el("p",{cls:"note",text:"Pulsa un usuario para ver su actividad."}),el("div",{cls:"tablewrap"},[tbl])]));
+    if(adminSel){
+      var u=users.find(function(x){return x.uid===adminSel;});
+      var ev=el("div",{cls:"panel",style:"display:grid;gap:10px"},[el("h3",{text:"Actividad de "+(u?(u.name||u.email):"usuario")}),el("p",{cls:"note",text:"Cargando…"})]);
+      box.appendChild(ev);
+      cloud.listEvents(adminSel).then(function(list){
+        ev.lastChild.remove();
+        if(u){var s=u.summary;ev.appendChild(el("p",{cls:"note",text:"Ritmo "+(s.mode||"—")+" · unidad de inicio "+(s.startWeek||1)+" · racha "+(s.streak||0)+" días · "+(s.reviewQueue||0)+" errores en repaso · "+(s.checks||0)+" tests y controles · "+(s.xp||0)+" XP"}));}
+        if(!list.length){ev.appendChild(el("p",{cls:"note",text:"Sin actividad registrada."}));return;}
+        var ul=el("ul",{cls:"events"});
+        list.forEach(function(e){ul.appendChild(el("li",{},[el("span",{cls:"note",text:fmtDate(e.at)}),el("b",{text:EVENT_NAMES[e.type]||e.type}),el("span",{text:eventText(e)})]));});
+        ev.appendChild(ul);
+      }).catch(function(e){ev.lastChild.textContent="Error: "+((e&&e.code)||e);});
+    }
+  }).catch(function(e){status.textContent="No se pudieron cargar los usuarios: "+((e&&e.code)||e);});
+}
+
 /* ---------- Routing ---------- */
-var VIEWS=["bienvenida","plan","test","practica","gramatica","vocabulario","escritura","conversacion","recursos","ajustes"];
+var VIEWS=["bienvenida","cuenta","admin","plan","test","practica","gramatica","vocabulario","escritura","conversacion","recursos","ajustes"];
 function route(){var h=(location.hash||"#plan").slice(1);if(VIEWS.indexOf(h)<0)h="plan";
-  if(!S.onboarded&&h!=="test")h="bienvenida";
+  if(!S.onboarded&&h!=="test"&&h!=="cuenta")h="bienvenida";
+  if(h==="admin"&&!amAdmin)h="plan";
   if(S.onboarded&&h==="bienvenida")h="plan";
   document.body.classList.toggle("onboarding",!S.onboarded);
-  if(h==="test")renderTestView();VIEWS.forEach(function(v){$("v-"+v).hidden=v!==h;});Array.prototype.forEach.call($("tabs").children,function(a){if(a.getAttribute("href")==="#"+h)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});if(h==="gramatica"){renderGlist();renderLesson();}if(h==="practica")renderPractice();if(h==="plan")renderPlan();}
+  if(h==="test")renderTestView();VIEWS.forEach(function(v){$("v-"+v).hidden=v!==h;});Array.prototype.forEach.call($("tabs").children,function(a){if(a.getAttribute("href")==="#"+h)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});if(h==="gramatica"){renderGlist();renderLesson();}if(h==="practica")renderPractice();if(h==="cuenta")renderAccount();if(h==="admin")renderAdmin();if(h==="plan")renderPlan();}
 window.addEventListener("hashchange",function(){route();window.scrollTo(0,0);});
 
 /* ---------- Boot ---------- */
@@ -716,3 +891,7 @@ foldStatic();
 $("welcome-start").addEventListener("click",startTest);
 $("welcome-skip").addEventListener("click",function(){chooseStart(1);});
 initSettings();initMic();
+renderAcctBtn();renderAccount();
+if(cloud.enabled)cloud.init(onUser).catch(function(){setSync("No se pudo conectar con el servidor de cuentas.");});
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden"&&syncTimer)pushNow();});
+if($("welcome-login"))$("welcome-login").addEventListener("click",function(){authMode="entrar";location.hash="#cuenta";});

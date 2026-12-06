@@ -33,7 +33,7 @@
 </header>
 
 <nav><div class="wrap tabs" id="tabs">
-  <a href="#plan">Plan</a><a href="#test">Test de nivel</a><a href="#practica">Práctica</a><a href="#gramatica">Gramática</a><a href="#vocabulario">Vocabulario</a><a href="#escritura">Escritura</a><a href="#conversacion">Conversación</a><a href="#recursos">Recursos</a><a href="#ajustes">Ajustes</a>
+  <a href="#plan">Plan</a><a href="#test">Test de nivel</a><a href="#practica">Práctica</a><a href="#gramatica">Gramática</a><a href="#vocabulario">Vocabulario</a><a href="#escritura">Escritura</a><a href="#conversacion">Conversación</a><a href="#recursos">Recursos</a><a href="#ajustes">Ajustes</a><a href="#cuenta" id="tab-cuenta" hidden>Entrar</a><a href="#admin" id="tab-admin" hidden>Admin</a>
 </div></nav>
 
 <main class="wrap">
@@ -61,8 +61,20 @@
       <div class="row">
         <button class="btn" type="button" id="welcome-start">Empezar el test</button>
         <button class="btn ghost" type="button" id="welcome-skip">Saltar y empezar desde la unidad 1</button>
+        <button class="btn ghost" type="button" id="welcome-login" hidden>Ya tengo cuenta: entrar</button>
       </div>
     </div>
+  </section>
+
+  <section class="view" id="v-cuenta" hidden>
+    <div style="display:grid;gap:8px"><h2>Tu cuenta</h2></div>
+    <div id="accountbox" style="display:grid;gap:16px"></div>
+    <p class="note onboard-only"><a href="#bienvenida">← Volver</a></p>
+  </section>
+
+  <section class="view" id="v-admin" hidden>
+    <div style="display:grid;gap:8px"><h2>Administración</h2><p class="intro">Usuarios registrados, su progreso y su actividad reciente.</p></div>
+    <div id="adminbox" style="display:grid;gap:16px"></div>
   </section>
 
   <section class="view" id="v-test" hidden>
@@ -168,7 +180,7 @@
     </form>
     <div class="panel" style="display:grid;gap:8px">
       <h3>Tu progreso</h3>
-      <p class="note">El progreso (XP, racha, plan, tarjetas, horas, errores y controles) se guarda en este navegador. Si cambias de dispositivo o borras los datos del navegador, empieza de cero.</p>
+      <p class="note">El progreso (XP, racha, plan, tarjetas, horas, errores y controles) se guarda en este navegador. Si el sitio tiene las cuentas activadas, crea una en la pestaña «Entrar» para guardarlo en la nube y seguir desde cualquier dispositivo.</p>
     </div>
   </section>
 </main>

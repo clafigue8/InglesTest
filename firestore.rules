@@ -1,0 +1,35 @@
+rules_version = '2';
+// Reglas de seguridad: cada estudiante solo lee y escribe sus datos.
+// Los administradores (documento admins/{uid}) pueden leer los de todos, pero no modificarlos.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['email', 'name', 'stateJson', 'updatedAt', 'lastActive', 'summary'])
+        && request.resource.data.stateJson is string
+        && request.resource.data.stateJson.size() < 900000
+        && request.resource.data.lastActive == request.time;
+      allow delete: if signedIn() && request.auth.uid == uid;
+
+      match /events/{eventId} {
+        allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+        allow create: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['type', 'detail', 'at'])
+          && request.resource.data.type is string && request.resource.data.type.size() <= 40
+          && request.resource.data.detail is map
+          && request.resource.data.at == request.time;
+        allow delete: if signedIn() && request.auth.uid == uid;
+        allow update: if false;
+      }
+    }
+
+    match /admins/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+  }
+}

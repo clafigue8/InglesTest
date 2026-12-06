@@ -14,8 +14,10 @@ Sitio web estático para subir tu nivel de inglés por los niveles del Marco Com
 | **Escritura** | Tareas tipo examen Cambridge. Claude corrige tu texto: nivel, notas, errores explicados, texto corregido y consejos. |
 | **Conversación** | Tutor de Claude con 5 situaciones que se adapta a tu nivel y corrige tus errores en español. Admite dictado por voz en Chrome y Edge. |
 | **Recursos** | Enlaces gratuitos para practicar el listening y preparar exámenes oficiales. |
+| **Cuentas** (opcional) | Registro con email o Google. El progreso se sincroniza entre dispositivos; al cerrar sesión se borra del navegador. Cada estudiante puede borrar su cuenta y sus datos. |
+| **Administración** (opcional) | Solo para administradores: lista de usuarios con nivel, horas, avance del plan y última conexión, y el registro de actividad de cada uno. |
 
-XP, racha, horas, errores, controles y progreso se guardan en el `localStorage` del navegador.
+XP, racha, horas, errores, controles y progreso se guardan en el `localStorage` del navegador. Si activas las cuentas (ver abajo), además se guardan en la nube y el estudiante puede seguir desde cualquier dispositivo.
 
 ## Ritmo estándar e intensivo
 
@@ -59,6 +61,10 @@ js/placement.js   motor del test adaptativo
 js/practice.js    corrección de frases, repaso espaciado y cálculo de horas
 tests/            pruebas del test y de la práctica
 js/claude.js      conexión con la API de Claude (corrección y tutor)
+js/cloud.js       cuentas, sincronización y registro de actividad (Firebase)
+js/firebase-config.js  configuración de tu proyecto de Firebase
+js/vendor/        Firebase compilado (no editar)
+firestore.rules   reglas de seguridad de la base de datos
 ```
 
 Para añadir temas, preguntas o tarjetas, edita `js/data.js`. No hace falta compilar nada.
@@ -94,3 +100,32 @@ Estas dos funciones llaman a la API de Claude (modelo `claude-opus-5-5`) directa
 La clave se guarda solo en el `localStorage` de tu navegador y se envía únicamente a la API de Claude. Nunca se sube al repositorio. Si publicas el sitio, cada visitante tiene que poner su propia clave. No guardes tu clave en ordenadores compartidos.
 
 El resto del sitio (plan, test, práctica, gramática, vocabulario y recursos) funciona sin clave. Con clave, también puedes pedir a Claude que revise una frase escrita que el corrector automático no reconoce.
+
+## Activar las cuentas y el registro de actividad (Firebase, gratis)
+
+Sin esto, el sitio funciona igual y guarda el progreso solo en el navegador.
+
+1. Entra en <https://console.firebase.google.com/> con tu cuenta de Google y crea un proyecto (Google Analytics no hace falta).
+2. **Authentication → Sign-in method**: activa *Correo electrónico/contraseña* y *Google*.
+3. **Authentication → Settings → Authorized domains**: añade el dominio donde publicas el sitio (por ejemplo `tu-usuario.github.io`).
+4. **Firestore Database → Crear base de datos** (modo producción, la región más cercana).
+5. **Firestore → Reglas**: pega el contenido de `firestore.rules` y publica.
+6. **Configuración del proyecto → Tus apps → Web (`</>`)**: registra una app y copia el objeto `firebaseConfig` en `js/firebase-config.js`. Estos valores no son secretos; la seguridad la dan las reglas.
+7. Sube los cambios. Aparecerá la pestaña **Entrar**.
+
+**Hacerte administrador**: crea tu cuenta en el sitio, abre **Entrar → Privacidad y borrar la cuenta** y copia tu identificador de usuario. En Firestore, crea la colección `admins` con un documento cuyo ID sea ese identificador (sin campos o con uno cualquiera). Al recargar verás la pestaña **Admin**. Nadie puede hacerse administrador desde el sitio.
+
+**Qué se registra**: entradas al sitio, inicio y cierre de sesión, test de nivel y controles (nivel y aciertos), ejercicios de gramática, frases escritas, dictados, repasos, textos corregidos (nivel y palabras, no el texto), mensajes al tutor (solo la situación, no el contenido), tareas del plan, cambios de ritmo y horas registradas. Los estudiantes lo ven explicado al crear la cuenta. La clave de API de Claude nunca sale del navegador.
+
+El plan gratuito de Firebase (Spark) cubre de sobra un grupo de estudiantes: 50 000 lecturas y 20 000 escrituras al día.
+
+### Desarrollo y pruebas
+
+```bash
+npm install
+npm run build:firebase        # regenera js/vendor/firebase.js
+npm run emulators             # cuentas y base de datos locales (necesita Java)
+node tests/rules.test.mjs     # con los emuladores en marcha: prueba las reglas de seguridad
+```
+
+Con los emuladores en marcha, abre `http://localhost:8000/?emu=1` para probar las cuentas sin un proyecto real.

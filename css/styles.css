@@ -138,7 +138,7 @@ textarea{min-height:200px;resize:vertical;line-height:1.6}
 .prompt[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .feedback{display:grid;gap:14px}
 .scores{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
-.scores div{background:var(--bg);border-radius:6px;padding:10px}
+.scores div{background:var(--bg);border-radius:6px;padding:10px;display:grid;gap:2px;align-content:start}
 .scores b{font-family:var(--display);font-size:1.3rem;font-variant-numeric:tabular-nums}
 .err{display:grid;gap:2px;padding-block:8px;border-top:1px solid var(--line)}
 .err del{color:var(--bad)} .err ins{color:var(--good);text-decoration:none;font-weight:600}
@@ -298,3 +298,21 @@ details.week li.extra span::before{content:"Intensivo · ";font-weight:600;color
 .mywords li{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding-bottom:6px}
 .btn.small{padding:4px 10px;font-size:.8rem}
 @media (max-width:560px){.addword{grid-template-columns:1fr}.stats{gap:12px}}
+
+/* ---------- Cuentas y administración ---------- */
+.authform{display:grid;gap:8px}
+.authform .btn{justify-self:start}
+input[type=email]{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+input[type=password]{color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+.linkbtn{background:none;border:0;padding:0;color:var(--accent);font:inherit;font-size:.9rem;cursor:pointer;text-decoration:underline}
+.onboard-only{display:none}
+body.onboarding .onboard-only{display:block}
+.tablewrap{overflow-x:auto;margin-inline:-4px}
+.utable{width:100%;border-collapse:collapse;font-size:.9rem}
+.utable th{text-align:left;font-family:var(--mono);font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:500;padding:6px 8px;border-bottom:1px solid var(--line)}
+.utable td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+.utable tbody tr{cursor:pointer}
+.utable tbody tr:hover,.utable tbody tr.sel{background:var(--accent-soft)}
+.events{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.events li{display:grid;grid-template-columns:auto auto 1fr;gap:4px 10px;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:6px}
+@media (max-width:560px){.events li{grid-template-columns:1fr}}
