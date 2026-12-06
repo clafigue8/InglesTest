@@ -8,6 +8,21 @@ try{var raw=localStorage.getItem(LS);if(raw){var o=JSON.parse(raw);for(var k in 
 function save(){try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}}
 function $(id){return document.getElementById(id);}
 function el(tag,attrs,kids){var n=document.createElement(tag);if(attrs)for(var a in attrs){if(a==="text")n.textContent=attrs[a];else if(a==="cls")n.className=attrs[a];else if(a.slice(0,2)==="on")n.addEventListener(a.slice(2),attrs[a]);else n.setAttribute(a,attrs[a]);}(kids||[]).forEach(function(c){if(c!=null)n.appendChild(typeof c==="string"?document.createTextNode(c):c);});return n;}
+/* ---------- Textos largos plegados tras un icono de librito con lápiz ---------- */
+var BOOK_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.2c2.6-1.3 5.6-1.3 8.5.4v12.6c-2.9-1.7-5.9-1.7-8.5-.4z"/><path d="M11 6.6c1-.6 2-.9 3-1.1"/><path d="M19.5 12.3v6.5c-2.9-1.3-5.8-1.3-8.5.4"/><path d="M20.3 2.6l1.6 1.6-6.4 6.4-2.3.7.7-2.3z"/><path d="M18.8 4.1l1.6 1.6"/></svg>';
+var foldSeq=0;
+function foldAfter(anchor,target,label){
+  if(!anchor||!target||!anchor.parentNode)return;
+  var id=target.id||("fold-"+(++foldSeq));target.id=id;
+  target.classList.add("more-body");target.hidden=true;
+  var b=el("button",{cls:"more-btn",type:"button","aria-expanded":"false","aria-controls":id,"aria-label":label||"Leer explicación",title:label||"Leer explicación"});
+  b.innerHTML=BOOK_ICON;
+  b.addEventListener("click",function(){var open=b.getAttribute("aria-expanded")!=="true";b.setAttribute("aria-expanded",String(open));target.hidden=!open;});
+  var row=el("div",{cls:"headrow"});anchor.parentNode.insertBefore(row,anchor);row.appendChild(anchor);row.appendChild(b);
+}
+function foldStatic(){
+  document.querySelectorAll(".intro, header .top > div > p, .foldable").forEach(function(t){foldAfter(t.previousElementSibling,t,t.classList.contains("foldable")?"Ver consejos":"Leer explicación");});
+}
 function today(){var d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();}
 function addXP(n){S.xp+=n;var t=today();if(S.days.indexOf(t)<0){S.days.push(t);if(S.days.length>400)S.days.shift();}save();renderStats();}
 function streak(){var c=0,d=new Date();function k(){return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();}if(S.days.indexOf(k())<0)d.setDate(d.getDate()-1);while(S.days.indexOf(k())>=0){c++;d.setDate(d.getDate()-1);}return c;}
@@ -110,7 +125,7 @@ function renderTestView(){
     var kids=[el("h2",{text:"Test de nivel adaptativo"}),el("p",{cls:"intro",text:"Las preguntas se adaptan a ti: si aciertas, la siguiente es más difícil; si fallas, más fácil. Así encontramos tu nivel real con entre 10 y 20 preguntas, unos 8 minutos."})];
     if(S.test)kids.push(el("p",{cls:"note",text:"Tu último resultado: "+S.test.level+" (seguridad "+S.test.confidence+"%, "+S.test.n+" preguntas)."}));
     kids.push(el("div",{cls:"row"},[el("button",{cls:"btn",type:"button",text:S.test?"Repetir el test":"Empezar el test",onclick:startTest})].concat(S.test?[el("button",{cls:"btn ghost",type:"button",text:"Ver mi último resultado",onclick:function(){T.result=S.test;T.phase="done";T.asked=(S.lastAnswers||[]);renderTestView();}})]:[])));
-    box.appendChild(el("div",{cls:"panel",style:"display:grid;gap:12px"},kids));return;
+    var introPanel=el("div",{cls:"panel",style:"display:grid;gap:12px"},kids);box.appendChild(introPanel);foldAfter(kids[0],kids[1]);return;
   }
   if(T.phase==="self"){
     var list=el("div",{cls:"selflist"});
@@ -122,14 +137,17 @@ function renderTestView(){
     var opts=el("div",{cls:"opts big"});
     T.opts.forEach(function(op,i){opts.appendChild(el("button",{cls:"opt",type:"button",text:op.o,onclick:function(){answerPick(op);}}));});
     var pct=Math.min(100,Math.round(Math.max(n/P.MAX_ITEMS,n>=P.MIN_ITEMS?(1.25-T.est.sd)/(1.25-P.TARGET_SD):0)*100));
+    var noBtn=el("button",{cls:"btn ghost",type:"button",text:"No lo sé",onclick:function(){answer("dontknow");}});
+    var hint=el("p",{cls:"note",text:"Mejor «No lo sé» que adivinar: no se cuenta como posible acierto por azar y el resultado será más preciso."});
     var card=el("div",{cls:"panel qcard"},[
       el("div",{cls:"row",style:"justify-content:space-between"},[el("span",{cls:"label",text:"Pregunta "+n}),el("span",{cls:"chip",text:P.SKILL_NAMES[it.skill]})]),
       el("div",{cls:"progress"},[el("i",{style:"width:"+pct+"%"})]),
       it.text?el("blockquote",{cls:"reading",text:it.text}):null,
       gapText(it.q),opts,
-      el("div",{cls:"row",style:"justify-content:space-between"},[el("button",{cls:"btn ghost",type:"button",text:"No lo sé",onclick:function(){answer("dontknow");}}),el("span",{cls:"note",text:"Mejor «No lo sé» que adivinar: el resultado será más preciso."})])
+      el("div",{cls:"row"},[noBtn]),
+      hint
     ]);
-    box.appendChild(card);
+    box.appendChild(card);foldAfter(noBtn,hint,"¿Por qué «No lo sé»?");
     var first=opts.querySelector("button");if(first)first.focus({preventScroll:true});
     return;
   }
@@ -145,13 +163,14 @@ function scaleBar(theta){
 }
 function renderResult(box,r){
   var sw=r.startWeek,w=weekInfo(sw);
+  var bigL=el("b",{cls:"bigLevel",text:r.level}),lvlP=el("p",{text:levelText(r.level)});
   var head=el("div",{cls:"panel result-head"},[
     el("span",{cls:"label",text:"Tu nivel estimado"}),
-    el("div",{cls:"row",style:"align-items:baseline;gap:14px"},[el("b",{cls:"bigLevel",text:r.level}),el("span",{cls:"note",text:"Seguridad de la estimación: "+r.confidence+"% · "+r.n+" preguntas"})]),
+    el("div",{cls:"row",style:"align-items:center;gap:14px"},[bigL,el("span",{cls:"note",text:"Seguridad de la estimación: "+r.confidence+"% · "+r.n+" preguntas"})]),
     scaleBar(r.theta),
-    el("p",{text:levelText(r.level)})
+    lvlP
   ]);
-  box.appendChild(head);
+  box.appendChild(head);foldAfter(bigL,lvlP,"Qué significa tu nivel");
   // choice
   var choice=el("div",{cls:"choices"});
   if(sw>1){
@@ -210,8 +229,9 @@ function renderGlist(){
 }
 function renderLesson(){
   var i=S.gsel||0,g=G[i],box=$("lesson");box.innerHTML="";
-  box.appendChild(el("div",{style:"display:grid;gap:6px"},[el("span",{cls:"label",text:"Tema "+(i+1)+" · "+g.l}),el("h2",{text:g.t})]));
-  box.appendChild(el("p",{cls:"rule",text:g.rule}));
+  var gh=el("h2",{text:g.t}),ruleP=el("p",{cls:"rule",text:g.rule});
+  box.appendChild(el("div",{style:"display:grid;gap:6px"},[el("span",{cls:"label",text:"Tema "+(i+1)+" · "+g.l}),gh]));
+  box.appendChild(ruleP);foldAfter(gh,ruleP,"Ver la explicación del tema");
   var ex=el("div",{cls:"ex"});g.ex.forEach(function(e){ex.appendChild(el("span",{text:e}));});box.appendChild(ex);
   box.appendChild(el("p",{cls:"trap",text:g.trap}));
   var quiz=el("div",{});var right=0,answered=0;
@@ -364,6 +384,7 @@ $("scene").addEventListener("change",startScene);
 $("restart").addEventListener("click",startScene);
 $("composer").addEventListener("submit",send);
 
+foldStatic();
 $("welcome-start").addEventListener("click",startTest);
 $("welcome-skip").addEventListener("click",function(){chooseStart(1);});
 initSettings();initMic();
