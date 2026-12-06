@@ -115,9 +115,13 @@ export function nextItem(bank, asked, theta, rnd = Math.random) {
 }
 
 /** ¿Se puede terminar ya? */
-export function shouldStop(n, sd) {
-  return n >= MAX_ITEMS || (n >= MIN_ITEMS && sd <= TARGET_SD);
+export function shouldStop(n, sd, opts = {}) {
+  const min = opts.min ?? MIN_ITEMS, max = opts.max ?? MAX_ITEMS, target = opts.target ?? TARGET_SD;
+  return n >= max || (n >= min && sd <= target);
 }
+
+/** Control semanal: test corto que parte de la última estimación. */
+export const WEEKLY = { min: 8, max: 12, target: 0.55, priorSd: 0.8 };
 
 /** Semana del plan en la que conviene empezar según θ. */
 export function startWeekFor(theta) {

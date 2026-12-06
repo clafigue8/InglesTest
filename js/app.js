@@ -1,9 +1,10 @@
-import { PHASES, BANK, G, V, CATS, PROMPTS, SCENES } from "./data.js";
+import { PHASES, BANK, G, V, V2, TR, CATS, PROMPTS, SCENES } from "./data.js";
+import * as X from "./practice.js";
 import * as P from "./placement.js";
 import { ask, getKey, setKey, errorText, MODEL } from "./claude.js";
 
 var LS="rutab2:v1";
-var S={xp:0,days:[],plan:{},level:null,grammar:{},cards:{},cat:"Todas",onboarded:false,startWeek:1,test:null};
+var S={xp:0,days:[],plan:{},level:null,grammar:{},cards:{},cat:"Todas",onboarded:false,startWeek:1,test:null,mode:"estandar",minutes:0,review:[],history:[],myCards:[],cardDir:"en-es"};
 try{var raw=localStorage.getItem(LS);if(raw){var o=JSON.parse(raw);for(var k in o)S[k]=o[k];if(o.onboarded===undefined&&(o.level||o.xp>0))S.onboarded=true;}}catch(e){}
 function save(){try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}}
 function $(id){return document.getElementById(id);}
@@ -29,8 +30,8 @@ function streak(){var c=0,d=new Date();function k(){return d.getFullYear()+"-"+(
 function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
 
 /* ---------- Speech ---------- */
-function speak(text){
-  try{var u=new SpeechSynthesisUtterance(text);u.lang="en-GB";u.rate=.95;speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}
+function speak(text,rate){
+  try{var u=new SpeechSynthesisUtterance(text);u.lang="en-GB";u.rate=rate||.95;speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}
 }
 
 /* ---------- Plan ---------- */
@@ -39,36 +40,78 @@ function keyOfWeek(n){return Math.floor((n-1)/4)+"-"+((n-1)%4);}
 function weekInfo(n){return PHASES[Math.floor((n-1)/4)].weeks[(n-1)%4];}
 function weekOfTopic(g){var r=null;PHASES.forEach(function(ph,pi){ph.weeks.forEach(function(w,wi){if(w.g===g)r=pi*4+wi+1;});});return r;}
 function startWeek(){return S.startWeek||1;}
+var INT_EXTRA=["Repaso de errores todos los días (pestaña Práctica)","Dictado: 15 min al día","Escribe 10 frases propias con la estructura de la unidad","Listening o lectura fuera del sitio: 1 h al día (regístrala en el plan)"];
+var ROUTINES={
+  estandar:[["10 min","Repaso de errores y tarjetas"],["10 min","Gramática de la unidad y frases escritas"],["10 min","Dictado"],["15 min","Escribir o conversar"]],
+  intensivo:[["20 min","Repaso de errores y tarjetas"],["30 min","Gramática + frases escritas"],["20 min","Dictado"],["30 min","Listening fuera del sitio"],["30 min","Lectura en inglés"],["20 min","Escribir o conversar con el tutor"]]
+};
+function modeKey(){return S.mode==="intensivo"?"intensivo":"estandar";}
+function unitTasks(w){return modeKey()==="intensivo"?w.tasks.concat(INT_EXTRA):w.tasks;}
+function renderRoutine(){
+  var r=$("routine");if(!r)return;r.innerHTML="";
+  ROUTINES[modeKey()].forEach(function(x){r.appendChild(el("div",{},[el("b",{text:x[0]}),el("span",{text:x[1]})]));});
+}
+function modeSeg(onPick){
+  var seg=el("div",{cls:"seg",role:"group","aria-label":"Ritmo de estudio"});
+  ["estandar","intensivo"].forEach(function(k){seg.appendChild(el("button",{type:"button","aria-pressed":String(modeKey()===k),onclick:function(){S.mode=k;save();onPick&&onPick(k);}},[el("b",{text:X.MODES[k].name}),el("span",{text:X.MODES[k].daily})]));});
+  return seg;
+}
+function fmtWeeks(w){if(w<=8)return "~"+w+(w===1?" semana":" semanas");var m=Math.round(w/4.3);return "~"+m+" meses";}
+function renderHours(){
+  var b=$("hourspanel");if(!b)return;b.innerHTML="";
+  var mode=modeKey(),th=currentTheta(),total=(S.minutes||0)/60,since=Math.max(0,((S.minutes||0)-(S.minutesAtTest||0))/60);
+  var head=el("h3",{text:"Tu ritmo y el tiempo real"});
+  var expl=el("p",{text:"Subir un nivel del MCER suele llevar entre 150 y 250 horas de práctica real (estimaciones habituales; depende de cada persona y de cuánto inglés oyes y lees fuera del curso). El modo intensivo no reduce esas horas: las concentra en menos semanas. Lo que haces aquí se registra solo; lo que hagas fuera, añádelo con los botones."});
+  var kids=[head,expl,modeSeg(function(){renderPlan();renderStats();})];
+  var stats=el("div",{cls:"scores"});
+  stats.appendChild(el("div",{},[el("span",{cls:"label",text:"Horas registradas"}),el("b",{text:total.toFixed(1)+" h"})]));
+  if(th!=null){
+    var h=X.hoursToNext(th);
+    if(h.to){
+      var left=Math.max(0,Math.round(h.hours-since));
+      stats.appendChild(el("div",{},[el("span",{cls:"label",text:"Para llegar a "+h.to}),el("b",{text:"~"+left+" h"})]));
+      stats.appendChild(el("div",{},[el("span",{cls:"label",text:"A ritmo "+X.MODES[mode].name.toLowerCase()}),el("b",{text:fmtWeeks(X.weeksNeeded(h.hours,mode,since))})]));
+    }else stats.appendChild(el("div",{},[el("span",{cls:"label",text:"Nivel"}),el("b",{text:"C2: mantenimiento"})]));
+  }else stats.appendChild(el("div",{},[el("span",{cls:"label",text:"Siguiente nivel"}),el("b",{text:"Haz el test"})]));
+  kids.push(stats);
+  var logRow=el("div",{cls:"row"},[el("span",{cls:"note",text:"Estudié fuera del sitio:"})]);
+  [[15,"+15 min"],[30,"+30 min"],[60,"+1 h"]].forEach(function(x){logRow.appendChild(el("button",{cls:"btn ghost",type:"button",text:x[1],onclick:function(){logMin(x[0]);addXP(Math.round(x[0]/5));renderHours();}}));});
+  kids.push(logRow);
+  var panel=el("div",{cls:"panel",style:"display:grid;gap:12px"},kids);b.appendChild(panel);foldAfter(head,expl,"Por qué estas horas");
+}
 function renderStartBanner(){
   var b=$("startbanner");b.innerHTML="";var sw=startWeek(),w=weekInfo(sw);
-  var txt=S.test?"Nivel "+S.test.level+" según tu test. ":"";
+  var txt=S.test?"Nivel "+S.level+". ":"";
+  var todo=[];
+  var due=dueCount();if(due)todo.push(el("a",{href:"#practica",text:"Tienes "+due+" frases para repasar hoy →",onclick:function(){S.pmode="repaso";save();}}));
+  if(S.lastCheck==null||X.dayNumber()-S.lastCheck>=7)todo.push(el("a",{href:"#practica",text:"Toca el control semanal →",onclick:function(){S.pmode="control";save();}}));
   b.appendChild(el("div",{cls:"panel startcard"},[
-    el("div",{style:"display:grid;gap:4px;min-width:0"},[el("span",{cls:"label",text:"Tu punto de partida"}),el("h3",{text:"Semana "+sw+" · "+w.t}),el("p",{cls:"note",text:txt+(sw>1?"Las semanas anteriores quedan como repaso opcional.":"Recorres el plan completo desde el principio.")})]),
+    el("div",{style:"display:grid;gap:4px;min-width:0"},[el("span",{cls:"label",text:"Tu punto de partida"}),el("h3",{text:"Unidad "+sw+" · "+w.t}),el("p",{cls:"note",text:txt+(sw>1?"Las unidades anteriores quedan como repaso opcional.":"Recorres el plan completo desde el principio.")})].concat(todo)),
     el("a",{cls:"btn ghost",href:"#test",text:S.test?"Repetir el test":"Hacer el test"})
   ]));
 }
 function renderPlan(){
-  renderStartBanner();
+  renderStartBanner();renderHours();renderRoutine();
   var box=$("phases");box.innerHTML="";var sw=startWeek(),weak=(S.test&&S.test.weak)||[];
   PHASES.forEach(function(ph,pi){
-    var sec=el("div",{cls:"phase"},[el("div",{cls:"phase-head"},[el("h3",{text:ph.name}),el("span",{cls:"label",text:ph.range})])]);
+    var sec=el("div",{cls:"phase"},[el("div",{cls:"phase-head"},[el("h3",{text:ph.name}),el("span",{cls:"label",text:ph.range+" · "+(modeKey()==="intensivo"?"2 unidades por semana":"1 unidad por semana")})])]);
     ph.weeks.forEach(function(w,wi){
       var n=pi*4+wi+1,key=weekKey(pi,wi),done=S.plan[key]||[];
-      var count=done.filter(Boolean).length;
+      var tasks=unitTasks(w),count=tasks.filter(function(_,ti){return !!done[ti];}).length;
       var d=el("details",{cls:"week"+(n<sw?" before":"")+(n===sw?" here":"")});
       if(S.openWeek===key||(!S.openWeek&&n===sw))d.open=true;
       d.addEventListener("toggle",function(){if(d.open){S.openWeek=key;save();}});
-      var meter=el("span",{cls:"meter"},[el("i",{style:"width:"+(count/w.tasks.length*100)+"%"})]);
+      var meter=el("span",{cls:"meter"},[el("i",{style:"width:"+(count/tasks.length*100)+"%"})]);
       var tag=null;
       if(n===sw)tag=el("span",{cls:"chip",text:"Empiezas aquí"});
       else if(n<sw&&weak.indexOf(w.g)>=0)tag=el("span",{cls:"chip b2",text:"Repasa este tema"});
       else if(n<sw)tag=el("span",{cls:"chip muted",text:"Repaso opcional"});
-      d.appendChild(el("summary",{},[el("span",{cls:"wk",text:"S"+String(n).padStart(2,"0")}),el("span",{cls:"wtitle"},[document.createTextNode(w.t+" "),tag]),meter,el("span",{cls:"note",text:count+"/"+w.tasks.length})]));
+      d.appendChild(el("summary",{},[el("span",{cls:"wk",text:"U"+String(n).padStart(2,"0")}),el("span",{cls:"wtitle"},[document.createTextNode(w.t+" "),tag]),meter,el("span",{cls:"note",text:count+"/"+tasks.length})]));
       var ul=el("ul");
-      w.tasks.forEach(function(t,ti){
+      tasks.forEach(function(t,ti){
         var cb=el("input",{type:"checkbox",id:"t"+key+"-"+ti});cb.checked=!!done[ti];
         cb.addEventListener("change",function(){var arr=S.plan[key]||[];arr[ti]=cb.checked;S.plan[key]=arr;if(cb.checked)addXP(15);save();renderPlan();renderStats();});
-        ul.appendChild(el("li",{cls:done[ti]?"done":""},[el("label",{for:"t"+key+"-"+ti},[cb,el("span",{text:t})])]));
+        ul.appendChild(el("li",{cls:(done[ti]?"done":"")+(ti>=w.tasks.length?" extra":"")},[el("label",{for:"t"+key+"-"+ti},[cb,el("span",{text:t})])]));
       });
       ul.appendChild(el("li",{},[el("a",{href:"#gramatica",text:"Abrir el tema de gramática →",onclick:function(){S.gsel=w.g;save();}})]));
       d.appendChild(ul);sec.appendChild(d);
@@ -76,14 +119,15 @@ function renderPlan(){
     box.appendChild(sec);
   });
 }
-function planPct(){var tot=0,dn=0,sw=startWeek();PHASES.forEach(function(ph,pi){ph.weeks.forEach(function(w,wi){if(pi*4+wi+1<sw)return;tot+=w.tasks.length;dn+=(S.plan[weekKey(pi,wi)]||[]).filter(Boolean).length;});});return tot?Math.round(dn/tot*100):0;}
+function planPct(){var tot=0,dn=0,sw=startWeek();PHASES.forEach(function(ph,pi){ph.weeks.forEach(function(w,wi){if(pi*4+wi+1<sw)return;var t=unitTasks(w),d=S.plan[weekKey(pi,wi)]||[];tot+=t.length;t.forEach(function(_,ti){if(d[ti])dn++;});});});return tot?Math.round(dn/tot*100):0;}
 
 /* ---------- Header ---------- */
 var LEVELS=["A1","A2","B1","B2","C1","C2"];
 function renderStats(){
-  $("xp").textContent=S.xp;$("streak").textContent=streak()+"d";$("planpct").textContent=planPct()+"%";
+  $("xp").textContent=S.xp;$("streak").textContent=streak()+"d";$("planpct").textContent=planPct()+"%";$("hours").textContent=((S.minutes||0)/60).toFixed(1)+"h";
+  var th=currentTheta(),nx=th!=null?X.hoursToNext(th):null;$("metatxt").textContent=nx&&nx.to?"Meta: llegar a "+nx.to:nx?"Nivel máximo":"Meta: tu siguiente nivel";
   var r=$("ruler");r.innerHTML="";
-  LEVELS.forEach(function(l){var c=[];if(l==="B1"||l==="B2")c.push("target");if(S.level&&S.level.indexOf(l)===0)c.push("now");r.appendChild(el("div",{cls:c.join(" "),text:l}));});
+  LEVELS.forEach(function(l){var c=[];if(nx&&nx.to===l)c.push("target");if(S.level&&S.level.indexOf(l)===0)c.push("now");r.appendChild(el("div",{cls:c.join(" "),text:l}));});
   $("nowtxt").textContent=S.level?"Tu nivel estimado: "+S.level+(S.test?" (seguridad "+S.test.confidence+"%)":""):"Haz el test para estimar tu nivel";
 }
 
@@ -94,7 +138,8 @@ var SELF=[
   ["Me defiendo en lo básico","Presentarme, pedir en un restaurante, hablar de mi rutina.",-1],
   ["Mantengo conversaciones sencillas","Hablo de experiencias y planes, aunque con errores.",0],
   ["Hablo con bastante soltura","Sigo series y reuniones, y doy mi opinión con argumentos.",1],
-  ["Lo uso con facilidad","Trabajo o estudio en inglés sin grandes dificultades.",2]
+  ["Lo uso con facilidad","Trabajo o estudio en inglés sin grandes dificultades.",2],
+  ["Casi como un nativo","Entiendo prácticamente todo y me expreso con matices.",3]
 ];
 var T={phase:"intro",asked:[],prior:{mean:0,sd:1.25},cur:-1,opts:null,est:{theta:0,sd:1.25},result:null};
 function startTest(){T={phase:"self",asked:[],prior:{mean:0,sd:1.25},cur:-1,opts:null,est:{theta:0,sd:1.25},result:null};if(location.hash!=="#test")location.hash="#test";else renderTestView();}
@@ -105,13 +150,14 @@ function nextQuestion(){
   T.phase="q";renderTestView();
 }
 function answer(result){
-  T.asked.push({idx:T.cur,result:result});
+  T.asked.push({idx:T.cur,result:result});logMin(0.5);
   T.est=P.estimate(T.asked.map(function(a){return{b:BANK[a.idx].b,result:a.result};}),T.prior.mean,T.prior.sd);
   if(P.shouldStop(T.asked.length,T.est.sd))finishTest();else nextQuestion();
 }
 function finishTest(){
   var r=P.summarize(BANK,T.asked,T.prior);r.date=today();
   T.result=r;T.phase="done";
+  r.day=X.dayNumber();S.history=S.history||[];S.history.push({day:r.day,theta:r.theta,level:r.level,kind:"test"});S.minutesAtTest=S.minutes||0;S.lastCheck=r.day;
   S.test=r;S.level=r.level;S.lastAnswers=T.asked.map(function(a){return{idx:a.idx,result:a.result,picked:a.picked||null};});
   addXP(r.correct*5);save();renderStats();renderTestView();window.scrollTo(0,0);
 }
@@ -122,7 +168,7 @@ function chooseStart(week){
 function renderTestView(){
   var box=$("testbox");box.innerHTML="";
   if(T.phase==="intro"){
-    var kids=[el("h2",{text:"Test de nivel adaptativo"}),el("p",{cls:"intro",text:"Las preguntas se adaptan a ti: si aciertas, la siguiente es más difícil; si fallas, más fácil. Así encontramos tu nivel real con entre 10 y 20 preguntas, unos 8 minutos."})];
+    var kids=[el("h2",{text:"Test de nivel adaptativo"}),el("p",{cls:"intro",text:"Las preguntas se adaptan a ti: si aciertas, la siguiente es más difícil; si fallas, más fácil. Así encontramos tu nivel real (de A1 a C2) con entre 10 y 20 preguntas, unos 8 minutos."})];
     if(S.test)kids.push(el("p",{cls:"note",text:"Tu último resultado: "+S.test.level+" (seguridad "+S.test.confidence+"%, "+S.test.n+" preguntas)."}));
     kids.push(el("div",{cls:"row"},[el("button",{cls:"btn",type:"button",text:S.test?"Repetir el test":"Empezar el test",onclick:startTest})].concat(S.test?[el("button",{cls:"btn ghost",type:"button",text:"Ver mi último resultado",onclick:function(){T.result=S.test;T.phase="done";T.asked=(S.lastAnswers||[]);renderTestView();}})]:[])));
     var introPanel=el("div",{cls:"panel",style:"display:grid;gap:12px"},kids);box.appendChild(introPanel);foldAfter(kids[0],kids[1]);return;
@@ -134,30 +180,32 @@ function renderTestView(){
   }
   if(T.phase==="q"){
     var it=BANK[T.cur],n=T.asked.length+1;
-    var opts=el("div",{cls:"opts big"});
-    T.opts.forEach(function(op,i){opts.appendChild(el("button",{cls:"opt",type:"button",text:op.o,onclick:function(){answerPick(op);}}));});
     var pct=Math.min(100,Math.round(Math.max(n/P.MAX_ITEMS,n>=P.MIN_ITEMS?(1.25-T.est.sd)/(1.25-P.TARGET_SD):0)*100));
-    var noBtn=el("button",{cls:"btn ghost",type:"button",text:"No lo sé",onclick:function(){answer("dontknow");}});
-    var hint=el("p",{cls:"note",text:"Mejor «No lo sé» que adivinar: no se cuenta como posible acierto por azar y el resultado será más preciso."});
-    var card=el("div",{cls:"panel qcard"},[
-      el("div",{cls:"row",style:"justify-content:space-between"},[el("span",{cls:"label",text:"Pregunta "+n}),el("span",{cls:"chip",text:P.SKILL_NAMES[it.skill]})]),
-      el("div",{cls:"progress"},[el("i",{style:"width:"+pct+"%"})]),
-      it.text?el("blockquote",{cls:"reading",text:it.text}):null,
-      gapText(it.q),opts,
-      el("div",{cls:"row"},[noBtn]),
-      hint
-    ]);
-    box.appendChild(card);foldAfter(noBtn,hint,"¿Por qué «No lo sé»?");
-    var first=opts.querySelector("button");if(first)first.focus({preventScroll:true});
+    box.appendChild(questionCard(it,T.opts,n,pct,answerPick,function(){answer("dontknow");}));
     return;
   }
   if(T.phase==="done")renderResult(box,T.result);
 }
-function answerPick(op){T.asked.push({idx:T.cur,result:op.ok?"ok":"wrong",picked:op.o});T.est=P.estimate(T.asked.map(function(a){return{b:BANK[a.idx].b,result:a.result};}),T.prior.mean,T.prior.sd);if(P.shouldStop(T.asked.length,T.est.sd))finishTest();else nextQuestion();}
+function questionCard(it,optsArr,n,pct,onPick,onDK,prefix){
+  var opts=el("div",{cls:"opts big"});
+  optsArr.forEach(function(op){opts.appendChild(el("button",{cls:"opt",type:"button",text:op.o,onclick:function(){onPick(op);}}));});
+  var noBtn=el("button",{cls:"btn ghost",type:"button",text:"No lo sé",onclick:onDK});
+  var hint=el("p",{cls:"note",text:"Mejor «No lo sé» que adivinar: no se cuenta como posible acierto por azar y el resultado será más preciso."});
+  var card=el("div",{cls:"panel qcard"},[
+    el("div",{cls:"row",style:"justify-content:space-between"},[el("span",{cls:"label",text:(prefix||"Pregunta ")+n}),el("span",{cls:"chip",text:P.SKILL_NAMES[it.skill]})]),
+    el("div",{cls:"progress"},[el("i",{style:"width:"+pct+"%"})]),
+    it.text?el("blockquote",{cls:"reading",text:it.text}):null,
+    gapText(it.q),opts,el("div",{cls:"row"},[noBtn]),hint
+  ]);
+  foldAfter(noBtn,hint,"¿Por qué «No lo sé»?");
+  setTimeout(function(){var f=opts.querySelector("button");if(f)f.focus({preventScroll:true});},0);
+  return card;
+}
+function answerPick(op){T.asked.push({idx:T.cur,result:op.ok?"ok":"wrong",picked:op.o});logMin(0.5);T.est=P.estimate(T.asked.map(function(a){return{b:BANK[a.idx].b,result:a.result};}),T.prior.mean,T.prior.sd);if(P.shouldStop(T.asked.length,T.est.sd))finishTest();else nextQuestion();}
 function scaleBar(theta){
   var wrap=el("div",{cls:"scale"});
-  ["A1","A2","B1","B2","C1"].forEach(function(l){wrap.appendChild(el("span",{text:l}));});
-  var x=Math.max(0,Math.min(100,(theta+3.125)/6.25*100));
+  ["A1","A2","B1","B2","C1","C2"].forEach(function(l){wrap.appendChild(el("span",{text:l}));});
+  var x=Math.max(0,Math.min(100,(theta+3.125)/7.5*100));
   wrap.appendChild(el("i",{cls:"pin",style:"left:"+x+"%"}));
   return wrap;
 }
@@ -174,19 +222,23 @@ function renderResult(box,r){
   // choice
   var choice=el("div",{cls:"choices"});
   if(sw>1){
-    choice.appendChild(el("button",{cls:"choice primary",type:"button",onclick:function(){chooseStart(sw);}},[el("span",{cls:"label",text:"Recomendado"}),el("b",{text:"Empezar en mi nivel"}),el("span",{text:"Semana "+sw+": "+w.t+". Las semanas anteriores quedan como repaso opcional."})]));
-    choice.appendChild(el("button",{cls:"choice",type:"button",onclick:function(){chooseStart(1);}},[el("span",{cls:"label",text:"Desde cero"}),el("b",{text:"Empezar desde la semana 1"}),el("span",{text:"Recorre el plan completo. Útil si quieres afianzar la base."})]));
+    choice.appendChild(el("button",{cls:"choice primary",type:"button",onclick:function(){chooseStart(sw);}},[el("span",{cls:"label",text:"Recomendado"}),el("b",{text:"Empezar en mi nivel"}),el("span",{text:"Unidad "+sw+": "+w.t+". Las unidades anteriores quedan como repaso opcional."})]));
+    choice.appendChild(el("button",{cls:"choice",type:"button",onclick:function(){chooseStart(1);}},[el("span",{cls:"label",text:"Desde cero"}),el("b",{text:"Empezar desde la unidad 1"}),el("span",{text:"Recorre el plan completo. Útil si quieres afianzar la base."})]));
   }else{
-    choice.appendChild(el("button",{cls:"choice primary",type:"button",onclick:function(){chooseStart(1);}},[el("span",{cls:"label",text:"Recomendado"}),el("b",{text:"Empezar en la semana 1"}),el("span",{text:"El plan empieza consolidando las bases del B1, justo lo que necesitas."})]));
+    choice.appendChild(el("button",{cls:"choice primary",type:"button",onclick:function(){chooseStart(1);}},[el("span",{cls:"label",text:"Recomendado"}),el("b",{text:"Empezar en la unidad 1"}),el("span",{text:"El plan empieza consolidando las bases del B1, justo lo que necesitas."})]));
   }
-  box.appendChild(el("div",{style:"display:grid;gap:10px"},[el("h3",{text:"¿Por dónde quieres empezar?"}),choice]));
+  var paceNote=el("p",{cls:"note"}),paceBox=el("div");
+  function pace(){var h=X.hoursToNext(r.theta);paceNote.textContent=h.to?"Para llegar a "+h.to+" te faltan unas "+h.hours+" h de práctica: "+fmtWeeks(X.weeksNeeded(h.hours,modeKey()))+" a ritmo "+X.MODES[modeKey()].name.toLowerCase()+".":"Ya estás en C2: usa el plan para mantener y pulir.";}
+  function drawSeg(){paceBox.innerHTML="";paceBox.appendChild(modeSeg(drawSeg));pace();}
+  drawSeg();
+  box.appendChild(el("div",{style:"display:grid;gap:10px"},[el("h3",{text:"¿A qué ritmo?"}),paceBox,paceNote,el("h3",{text:"¿Por dónde quieres empezar?"}),choice]));
   // skills
   var sk=el("div",{cls:"skills"});
   Object.keys(r.skills).forEach(function(k){var s=r.skills[k];sk.appendChild(el("div",{},[el("span",{cls:"label",text:P.SKILL_NAMES[k]}),el("b",{text:s.level}),el("span",{cls:"note",text:s.ok+"/"+s.n+" correctas"})]));});
   var details=el("div",{cls:"panel",style:"display:grid;gap:12px"},[el("h3",{text:"Por destrezas (aproximado)"}),sk]);
   if(r.weak&&r.weak.length){
     var ul=el("ul",{cls:"weak"});
-    r.weak.forEach(function(g){var wk=weekOfTopic(g);ul.appendChild(el("li",{},[el("a",{href:"#gramatica",text:G[g].t,onclick:function(){S.gsel=g;save();}}),el("span",{cls:"note",text:wk?" · semana "+wk:""})]));});
+    r.weak.forEach(function(g){var wk=weekOfTopic(g);ul.appendChild(el("li",{},[el("a",{href:"#gramatica",text:G[g].t,onclick:function(){S.gsel=g;save();}}),el("span",{cls:"note",text:wk?" · unidad "+wk:""})]));});
     details.appendChild(el("h3",{text:"Temas que conviene reforzar"}));
     details.appendChild(el("p",{cls:"note",text:"Fallaste preguntas de estos temas que, por tu nivel, deberías dominar."}));
     details.appendChild(ul);
@@ -202,20 +254,239 @@ function renderResult(box,r){
     box.appendChild(rev);
   }
   box.appendChild(el("details",{cls:"panel review"},[el("summary",{text:"¿Cómo se calcula el nivel?"}),
-    el("p",{cls:"note",text:"No contamos aciertos sin más. Cada pregunta tiene una dificultad asignada según el MCER (A1 a C1). Tu nivel se estima con un modelo de respuesta al ítem: acertar una pregunta difícil sube más la estimación que acertar una fácil, fallar una fácil la baja más, y se descuenta la probabilidad de acertar por azar (1 de 4). «No lo sé» cuenta como fallo sin azar, por eso es más preciso que adivinar. Cada pregunta se elige para aportar la máxima información según tus respuestas anteriores, alternando gramática, vocabulario y lectura. El test termina cuando la estimación es suficientemente precisa. La seguridad indica la probabilidad de que tu nivel real sea el mostrado."})]));
+    el("p",{cls:"note",text:"No contamos aciertos sin más. Cada pregunta tiene una dificultad asignada según el MCER (A1 a C2). Tu nivel se estima con un modelo de respuesta al ítem: acertar una pregunta difícil sube más la estimación que acertar una fácil, fallar una fácil la baja más, y se descuenta la probabilidad de acertar por azar (1 de 4). «No lo sé» cuenta como fallo sin azar, por eso es más preciso que adivinar. Cada pregunta se elige para aportar la máxima información según tus respuestas anteriores, alternando gramática, vocabulario y lectura. El test termina cuando la estimación es suficientemente precisa. La seguridad indica la probabilidad de que tu nivel real sea el mostrado."})]));
 }
 function levelText(l){
-  var m={"A1":"Nivel inicial. Entiendes frases muy básicas. El plan arranca en la semana 1; dedica tiempo extra al vocabulario y a los recursos de nivel básico.",
+  var m={"A1":"Nivel inicial. Entiendes frases muy básicas. El plan arranca en la unidad 1; dedica tiempo extra al vocabulario y a los dictados de nivel A2.",
+  "A1+":"Inicial alto. Ya entiendes frases sencillas; la fase 1 te llevará hacia el B1, con mucho vocabulario y dictado.",
   "A2":"Nivel básico. Te defiendes en situaciones cotidianas. La fase 1 está pensada para llevarte al B1.",
   "A2+":"Básico alto: estás a las puertas del B1. La fase 1 te dará la base que falta.",
-  "B1":"Intermedio. Te comunicas en la mayoría de situaciones. Puedes saltarte las dos primeras semanas.",
+  "B1":"Intermedio. Te comunicas en la mayoría de situaciones. Puedes saltarte las dos primeras unidades.",
   "B1+":"Intermedio alto. Dominas lo esencial del B1; la fase 2 te prepara para el salto al B2.",
   "B2":"Intermedio avanzado. Ya tienes B2: la fase 3 consolida las estructuras más difíciles.",
-  "B2+":"B2 sólido. Céntrate en los últimos temas, la escritura y la conversación para pulir.",
-  "C1":"Avanzado. Estás por encima del objetivo del plan: úsalo para repasar y practica sobre todo escritura y conversación."};
+  "B2+":"B2 sólido. Te acercas al C1: termina la fase 3 y pasa a las estructuras avanzadas.",
+  "C1":"Avanzado. La fase 4 trabaja las estructuras de C1; practica mucho escritura y conversación.",
+  "C1+":"C1 sólido. Te acercas al C2: la fase 4 y la lectura y escucha de material auténtico son tu camino.",
+  "C2":"Dominio. Estás por encima del plan: úsalo para mantener el nivel con dictados, escritura y conversación."};
   return m[l]||"";
 }
 
+
+
+/* ---------- Tiempo de estudio y cola de errores ---------- */
+function logMin(m){S.minutes=Math.round(((S.minutes||0)+m)*10)/10;}
+function mistake(item){S.review=S.review||[];X.addMistake(S.review,item,X.dayNumber());save();renderBadge();}
+function unMistake(key){S.review=(S.review||[]).filter(function(q){return q.key!==key;});save();renderBadge();}
+function dueCount(){return X.dueItems(S.review||[],X.dayNumber()).length;}
+function renderBadge(){var a=document.querySelector('#tabs a[href="#practica"]');if(!a)return;var n=dueCount();a.textContent=n?"Práctica ("+n+")":"Práctica";}
+function currentTheta(){var h=S.history||[];if(h.length)return h[h.length-1].theta;return S.test?S.test.theta:null;}
+
+/* ---------- Escribir frases completas ---------- */
+function diffView(expected,answer){
+  var d=X.compareWords(expected,answer),p=el("p",{cls:"diff"});
+  d.tokens.forEach(function(t){p.appendChild(el(t.s==="ok"?"span":t.s==="missing"?"ins":"del",{text:t.w,title:t.s==="missing"?"Faltaba":t.s==="extra"?"Sobraba":""}));p.appendChild(document.createTextNode(" "));});
+  return p;
+}
+var TR_SCHEMA={type:"object",additionalProperties:false,required:["correcta","explicacion"],properties:{correcta:{type:"boolean"},explicacion:{type:"string"}}};
+/**
+ * Tarea de producción: el estudiante escribe la frase completa.
+ * opts: {prompt, accepted[], placeholder, allowOverride, allowClaude, onDone(ok), onChange(ok)}
+ */
+function writeTask(opts){
+  var wrap=el("div",{cls:"wtask"});
+  var inp=el("input",{type:"text",cls:"winput",placeholder:opts.placeholder||"Escribe la frase en inglés…",autocomplete:"off",autocapitalize:"off",spellcheck:"false","aria-label":opts.placeholder||"Tu respuesta en inglés"});
+  var btn=el("button",{cls:"btn",type:"button",text:"Comprobar"});
+  var out=el("div",{cls:"wout"}),done=false;
+  function check(){
+    var a=inp.value.trim();if(!a||done)return;done=true;inp.disabled=true;btn.disabled=true;out.innerHTML="";
+    if(X.isAccepted(a,opts.accepted)){
+      out.appendChild(el("p",{cls:"verdict ok",text:"¡Correcto!"}));
+      if(opts.accepted.length>1)out.appendChild(el("p",{cls:"note",text:"Otra forma de decirlo: "+opts.accepted.filter(function(x){return !X.isAccepted(a,[x]);})[0]}));
+      opts.onDone&&opts.onDone(true);return;
+    }
+    var best=X.closest(a,opts.accepted);
+    out.appendChild(el("p",{cls:"verdict bad",text:"Casi. La frase correcta:"}));
+    out.appendChild(el("p",{cls:"model",text:best}));
+    out.appendChild(el("span",{cls:"label",text:"Tu frase comparada · verde: faltaba · tachado: sobraba"}));
+    out.appendChild(diffView(best,a));
+    var row=el("div",{cls:"row"});
+    if(opts.allowOverride!==false)row.appendChild(el("button",{cls:"btn ghost",type:"button",text:"Mi frase también es correcta",onclick:function(){row.remove();out.appendChild(el("p",{cls:"note",text:"Anotada como correcta."}));opts.onChange&&opts.onChange(true);}}));
+    if(opts.allowClaude&&getKey())row.appendChild(el("button",{cls:"btn ghost",type:"button",text:"Que la revise Claude",onclick:function(ev){
+      ev.currentTarget.disabled=true;var msg=el("p",{cls:"note",text:"Revisando…"});out.appendChild(msg);
+      ask({messages:[{role:"user",content:"Un estudiante hispanohablante de inglés debía traducir: «"+opts.prompt+"».\nRespuesta modelo: \""+opts.accepted[0]+"\"\nEl estudiante escribió: \""+a+"\"\n¿Es la frase del estudiante correcta y natural en inglés con ese significado, aunque no sea idéntica a la modelo? Explica en español en una o dos frases."}],effort:"low",schema:TR_SCHEMA})
+      .then(function(raw){var r=JSON.parse(raw);msg.textContent=(r.correcta?"Claude: es correcta. ":"Claude: no es correcta. ")+r.explicacion;if(r.correcta){row.remove();opts.onChange&&opts.onChange(true);}})
+      .catch(function(e){msg.textContent=errorText(e&&e.code);});
+    }}));
+    if(row.children.length)out.appendChild(row);
+    opts.onDone&&opts.onDone(false);
+  }
+  btn.addEventListener("click",check);
+  inp.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();check();}});
+  wrap.appendChild(el("div",{cls:"composer"},[inp,btn]));wrap.appendChild(out);
+  wrap.focusInput=function(){inp.focus({preventScroll:true});};
+  return wrap;
+}
+
+/* ---------- Dictado ---------- */
+var ORDER=["A1","A2","B1","B2","C1","C2"];
+function buildDict(){
+  var out=[];
+  TR.forEach(function(list,i){list.forEach(function(t,j){out.push({id:"tr:"+i+":"+j,text:t.en[0],lvl:G[i].l});});});
+  G.forEach(function(g,i){g.ex.forEach(function(e,j){if(/→|"/.test(e))return;var s=e.replace(/\s*\(.*?\)\s*/g," ").trim();out.push({id:"ex:"+i+":"+j,text:s,lvl:g.l});});});
+  V2.forEach(function(v,i){if(/^[A-Z].*[.!?]$/.test(v[3]))out.push({id:"v2:"+i,text:v[3],lvl:v[0].slice(0,2)});});
+  V.forEach(function(v,i){if(/^[A-Z].*[.!?]$/.test(v[3]))out.push({id:"v:"+i,text:v[3],lvl:"B1"});});
+  return out;
+}
+var DICT=buildDict(),DICT_BY={};DICT.forEach(function(d){DICT_BY[d.id]=d;});
+var dictCur=null;
+function pickDict(){
+  var base=S.dictLevel&&S.dictLevel!=="auto"?S.dictLevel:(S.level?S.level.slice(0,2):"B1");
+  var bi=ORDER.indexOf(base);
+  var pool=DICT.filter(function(d){var k=ORDER.indexOf(d.lvl);return S.dictLevel&&S.dictLevel!=="auto"?d.lvl===base:Math.abs(k-bi)<=1;});
+  if(!pool.length)pool=DICT;
+  var c;do{c=pool[Math.floor(Math.random()*pool.length)];}while(pool.length>1&&dictCur&&c.id===dictCur.id);
+  dictCur=c;
+}
+function audioButtons(text){
+  return el("div",{cls:"row"},[
+    el("button",{cls:"btn",type:"button",text:"▶ Escuchar",onclick:function(){speak(text,0.95);}}),
+    el("button",{cls:"btn ghost",type:"button",text:"Más lento",onclick:function(){speak(text,0.65);}})
+  ]);
+}
+function renderDictation(box){
+  if(!("speechSynthesis" in window)){box.appendChild(el("p",{cls:"trap",text:"Tu navegador no puede leer en voz alta. Prueba con Chrome, Edge o Safari actualizados."}));return;}
+  if(!dictCur)pickDict();
+  var item=dictCur;
+  var sel=el("select",{id:"dictlevel","aria-label":"Nivel del dictado",style:"width:auto"});
+  [["auto","Mi nivel"],["A2","A2"],["B1","B1"],["B2","B2"],["C1","C1"]].forEach(function(o){var op=el("option",{value:o[0],text:o[1]});if((S.dictLevel||"auto")===o[0])op.selected=true;sel.appendChild(op);});
+  sel.addEventListener("change",function(){S.dictLevel=sel.value;save();dictCur=null;renderPractice();});
+  var hint=el("p",{text:"Escucha las veces que necesites y escribe exactamente lo que oyes, con todas las palabras. Entrena el oído y la ortografía a la vez; si fallas, la frase vuelve en tu repaso."});
+  var head=el("h3",{text:"Dictado"});
+  var task=writeTask({accepted:[item.text],placeholder:"Escribe lo que oyes…",allowOverride:false,onDone:function(ok){logMin(1);S.dictDone=(S.dictDone||0)+1;if(ok){addXP(8);}else{mistake({key:"d:"+item.id,kind:"d",ref:item.id});addXP(0);}}});
+  var panel=el("div",{cls:"panel",style:"display:grid;gap:12px"},[
+    el("div",{cls:"row",style:"justify-content:space-between"},[head,el("label",{cls:"row note"},[document.createTextNode("Nivel "),sel])]),
+    hint,
+    el("span",{cls:"chip",text:"Frase de nivel "+item.lvl}),
+    audioButtons(item.text),
+    task,
+    el("div",{cls:"row"},[el("button",{cls:"btn ghost",type:"button",text:"Otra frase",onclick:function(){pickDict();renderPractice();}}),el("span",{cls:"note",text:(S.dictDone||0)+" dictados hechos"})])
+  ]);
+  box.appendChild(panel);foldAfter(head,hint,"Cómo funciona el dictado");
+}
+
+/* ---------- Repaso de errores ---------- */
+var RV={list:null,i:0,ok:0};
+function renderReview(box){
+  var today=X.dayNumber();
+  if(!RV.list){RV.list=X.dueItems(S.review||[],today).slice(0,20).map(function(q){return q.key;});RV.i=0;RV.ok=0;}
+  if(!RV.list.length){
+    var upcoming=(S.review||[]).filter(function(q){return q.due>today;});
+    var nextDue=upcoming.length?Math.min.apply(null,upcoming.map(function(q){return q.due;}))-today:null;
+    var h=el("h3",{text:"Nada que repasar hoy"}),p=el("p",{text:"Cada vez que fallas una pregunta, una frase escrita o un dictado, se guarda aquí. Vuelve mañana, luego a los 3 días, a los 7, a los 16 y a los 35: justo antes de que se te olvide. Si la aciertas todas esas veces, sale de la lista."});
+    var panel=el("div",{cls:"panel",style:"display:grid;gap:10px"},[h,p,el("p",{cls:"note",text:upcoming.length?(upcoming.length+" frases en espera · la próxima vuelve en "+nextDue+(nextDue===1?" día":" días")):"Aún no tienes errores guardados. Haz ejercicios de gramática, frases escritas o dictados."})]);
+    box.appendChild(panel);foldAfter(h,p,"Cómo funciona el repaso");return;
+  }
+  if(RV.i>=RV.list.length){
+    box.appendChild(el("div",{cls:"panel",style:"display:grid;gap:10px"},[el("h3",{text:"Repaso terminado"}),el("p",{text:RV.ok+" de "+RV.list.length+" correctas. Las que fallaste vuelven mañana; las que acertaste, más adelante."}),el("div",{cls:"row"},[el("button",{cls:"btn",type:"button",text:"Comprobar si hay más",onclick:function(){RV.list=null;renderPractice();}})])]));
+    return;
+  }
+  var key=RV.list[RV.i],q=(S.review||[]).find(function(x){return x.key===key;});
+  if(!q){RV.i++;renderReview(box);return;}
+  var verdict=null,next=el("button",{cls:"btn",type:"button",text:"Siguiente",hidden:""});
+  var kids=[el("div",{cls:"row",style:"justify-content:space-between"},[el("span",{cls:"label",text:"Repaso "+(RV.i+1)+" de "+RV.list.length}),el("span",{cls:"chip",text:q.kind==="g"?"Completa sin opciones":q.kind==="t"?"Traduce":"Dictado"})])];
+  var task,topic=null;
+  var cb={onDone:function(ok){verdict=ok;next.hidden=false;next.focus({preventScroll:true});},onChange:function(ok){verdict=ok;}};
+  if(q.kind==="g"&&G[q.ref[0]]&&G[q.ref[0]].q[q.ref[1]]){
+    var it=G[q.ref[0]].q[q.ref[1]];topic=q.ref[0];
+    kids.push(gapText(it[0]));kids.push(el("p",{cls:"note",text:"Escribe la palabra o palabras que faltan. Esta vez no hay opciones."}));
+    task=writeTask(Object.assign({accepted:[it[1][0],it[0].replace("___",it[1][0])],placeholder:"Lo que falta…"},cb));
+  }else if(q.kind==="t"&&TR[q.ref[0]]&&TR[q.ref[0]][q.ref[1]]){
+    var t=TR[q.ref[0]][q.ref[1]];topic=q.ref[0];
+    kids.push(el("p",{cls:"qtext es",text:t.es}));
+    task=writeTask(Object.assign({prompt:t.es,accepted:t.en,allowClaude:true},cb));
+  }else if(q.kind==="d"&&DICT_BY[q.ref]){
+    var d=DICT_BY[q.ref];kids.push(audioButtons(d.text));
+    task=writeTask(Object.assign({accepted:[d.text],placeholder:"Escribe lo que oyes…",allowOverride:false},cb));
+  }else{unMistake(key);RV.i++;renderReview(box);return;}
+  kids.push(task);
+  if(topic!=null)kids.push(el("p",{cls:"note"},[document.createTextNode("Tema: "),el("a",{href:"#gramatica",text:G[topic].t,onclick:function(){S.gsel=topic;save();}})]));
+  next.addEventListener("click",function(){X.gradeReview(S.review,key,!!verdict,X.dayNumber());if(verdict)RV.ok++;logMin(1);addXP(verdict?6:0);RV.i++;renderBadge();renderPractice();});
+  kids.push(el("div",{cls:"row"},[next]));
+  box.appendChild(el("div",{cls:"panel qcard"},kids));
+  if(q.kind!=="d")task.focusInput();
+}
+
+/* ---------- Control semanal ---------- */
+var W={phase:"intro"};
+function startWeekly(){var th=currentTheta();W={phase:"q",asked:[],prior:{mean:th==null?0:th,sd:P.WEEKLY.priorSd},est:{theta:th==null?0:th,sd:P.WEEKLY.priorSd},cur:-1};wNext();}
+function wNext(){W.cur=P.nextItem(BANK,W.asked,W.est.theta);if(W.cur<0){wFinish();return;}W.opts=shuffle(BANK[W.cur].opts.map(function(o,i){return{o:o,ok:i===0};}));renderPractice();}
+function wAnswer(result,picked){
+  W.asked.push({idx:W.cur,result:result,picked:picked});logMin(0.5);
+  W.est=P.estimate(W.asked.map(function(a){return{b:BANK[a.idx].b,result:a.result};}),W.prior.mean,W.prior.sd);
+  if(P.shouldStop(W.asked.length,W.est.sd,P.WEEKLY))wFinish();else wNext();
+}
+function wFinish(){
+  var r=P.summarize(BANK,W.asked,W.prior),prev=currentTheta();
+  S.history=S.history||[];S.history.push({day:X.dayNumber(),theta:r.theta,level:r.level,kind:"control"});
+  S.level=r.level;S.lastCheck=X.dayNumber();
+  W={phase:"done",r:r,prev:prev};addXP(r.correct*3);save();renderStats();renderPlan();renderPractice();window.scrollTo(0,0);
+}
+function progressChart(hist){
+  if(!hist||!hist.length)return null;
+  var w=320,h=150,padL=34,padR=10,padT=10,padB=22;
+  var ths=hist.map(function(x){return x.theta;});
+  var lo=Math.min.apply(null,ths)-0.8,hi=Math.max.apply(null,ths)+0.8;
+  function y(t){return padT+(hi-t)/(hi-lo)*(h-padT-padB);}
+  function x(i){return hist.length===1?(padL+w-padR)/2:padL+i*(w-padL-padR)/(hist.length-1);}
+  var ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");
+  svg.setAttribute("viewBox","0 0 "+w+" "+h);svg.setAttribute("class","chart");svg.setAttribute("role","img");svg.setAttribute("aria-label","Evolución de tu nivel");
+  function mk(tag,a){var n=document.createElementNS(ns,tag);for(var k in a)n.setAttribute(k,a[k]);svg.appendChild(n);return n;}
+  var gid="iri"+Math.random().toString(36).slice(2,7);
+  var defs=mk("defs",{});var lg=document.createElementNS(ns,"linearGradient");lg.setAttribute("id",gid);
+  [["0%","var(--iri-a)"],["50%","var(--iri-b)"],["100%","var(--iri-c)"]].forEach(function(s){var st=document.createElementNS(ns,"stop");st.setAttribute("offset",s[0]);st.setAttribute("style","stop-color:"+s[1]);lg.appendChild(st);});defs.appendChild(lg);
+  var cuts=[-1.875,-0.625,0.625,1.875,3.125],names=["A1","A2","B1","B2","C1","C2"],bounds=[-9].concat(cuts).concat([9]);
+  cuts.forEach(function(c){if(c>lo&&c<hi){mk("line",{x1:padL,x2:w-padR,y1:y(c),y2:y(c),class:"grid"});}});
+  names.forEach(function(n,i){var mid=(Math.max(bounds[i],lo)+Math.min(bounds[i+1],hi))/2;if(Math.min(bounds[i+1],hi)-Math.max(bounds[i],lo)>0.3){var t=mk("text",{x:4,y:y(mid)+4,class:"axis"});t.textContent=n;}});
+  var pts=hist.map(function(p,i){return x(i)+","+y(p.theta);}).join(" ");
+  if(hist.length>1)mk("polyline",{points:pts,fill:"none",stroke:"url(#"+gid+")","stroke-width":3,"stroke-linecap":"round","stroke-linejoin":"round"});
+  hist.forEach(function(p,i){mk("circle",{cx:x(i),cy:y(p.theta),r:i===hist.length-1?5:3.5,class:i===hist.length-1?"dot last":"dot"});var t=mk("text",{x:x(i),y:h-6,class:"axis","text-anchor":"middle"});t.textContent=p.kind==="test"?"Test":"#"+i;});
+  return svg;
+}
+function renderWeekly(box){
+  if(W.phase==="q"){
+    var it=BANK[W.cur],n=W.asked.length+1,pct=Math.min(100,Math.round(n/P.WEEKLY.max*100));
+    box.appendChild(questionCard(it,W.opts,n,pct,function(op){wAnswer(op.ok?"ok":"wrong",op.o);},function(){wAnswer("dontknow");},"Control semanal · pregunta "));
+    return;
+  }
+  var kids=[];
+  if(W.phase==="done"){
+    var r=W.r,d=W.prev==null?null:r.theta-W.prev;
+    var msg=d==null?"Este es tu primer punto de referencia.":Math.abs(d)<0.25?"Sin cambios claros: la diferencia está dentro del margen de error. Es normal semana a semana; mira la tendencia de varias semanas.":d>0?"Has subido respecto al control anterior. ¡Sigue así!":"Ha salido algo más bajo que la vez anterior. Puede ser un mal día; si se repite, repasa los temas que conviene reforzar.";
+    kids.push(el("span",{cls:"label",text:"Resultado del control"}));
+    kids.push(el("div",{cls:"row",style:"align-items:center;gap:14px"},[el("b",{cls:"bigLevel",text:r.level}),el("span",{cls:"note",text:r.correct+"/"+r.n+" correctas · seguridad "+r.confidence+"%"})]));
+    kids.push(el("p",{text:msg}));
+    if(r.weak&&r.weak.length)kids.push(el("p",{cls:"note"},[document.createTextNode("Conviene repasar: ")].concat(r.weak.map(function(g,i){return el("a",{href:"#gramatica",text:G[g].t+(i<r.weak.length-1?", ":""),onclick:function(){S.gsel=g;save();}});}))));
+  }else{
+    var last=S.lastCheck,days=last==null?null:X.dayNumber()-last;
+    var h=el("h3",{text:"Control semanal"}),p=el("p",{text:"Un test adaptativo corto (8–12 preguntas) que parte de tu último nivel. Hazlo una vez por semana: así ves con datos si estás subiendo de nivel, en lugar de fiarte solo de las tareas marcadas."});
+    kids.push(h);kids.push(p);
+    kids.push(el("p",{cls:"note",text:days==null?"Aún no has hecho ningún control.":days>=7?"Han pasado "+days+" días desde el último: toca control.":"Último control hace "+days+(days===1?" día":" días")+". El próximo, en "+(7-days)+"."}));
+  }
+  kids.push(el("div",{cls:"row"},[el("button",{cls:"btn",type:"button",text:W.phase==="done"?"Hacer otro control":"Empezar el control",onclick:startWeekly})]));
+  box.appendChild(el("div",{cls:"panel result-head"},kids));
+  if(W.phase!=="done")foldAfter(h,p,"Qué es el control semanal");
+  var hist=(S.history||[]).slice(-12);
+  if(hist.length){var c=progressChart(hist);box.appendChild(el("div",{cls:"panel",style:"display:grid;gap:8px"},[el("h3",{text:"Tu evolución"}),c,el("p",{cls:"note",text:"Test = test de nivel · #1, #2… = controles semanales. Las letras de la izquierda son los niveles."})]));}
+}
+
+/* ---------- Pestaña Práctica ---------- */
+var PMODES=[["repaso","Repaso de errores"],["dictado","Dictado"],["control","Control semanal"]];
+function renderPractice(){
+  var seg=$("pmodes");seg.innerHTML="";var cur=S.pmode||"repaso";
+  PMODES.forEach(function(m){var label=m[1]+(m[0]==="repaso"&&dueCount()?" ("+dueCount()+")":"");seg.appendChild(el("button",{type:"button","aria-pressed":String(cur===m[0]),text:label,onclick:function(){S.pmode=m[0];save();renderPractice();}}));});
+  var box=$("practicebox");box.innerHTML="";
+  if(cur==="dictado")renderDictation(box);else if(cur==="control")renderWeekly(box);else renderReview(box);
+}
 
 /* ---------- Grammar ---------- */
 function renderGlist(){
@@ -236,13 +507,13 @@ function renderLesson(){
   box.appendChild(el("p",{cls:"trap",text:g.trap}));
   var quiz=el("div",{});var right=0,answered=0;
   var scoreEl=el("p",{cls:"note",text:"Responde las 4 preguntas."});
-  g.q.forEach(function(q){
+  g.q.forEach(function(q,qi){
     var opts=el("div",{cls:"opts"}),why=el("p",{cls:"why",hidden:""});
     var ord=shuffle(q[1].map(function(o,k){return{o:o,ok:k===0};}));
     ord.forEach(function(op){
       var b=el("button",{cls:"opt",type:"button",text:op.o});
       b.addEventListener("click",function(){
-        answered++;if(op.ok){right++;addXP(10);}
+        answered++;logMin(0.5);if(op.ok){right++;addXP(10);}else mistake({key:"g:"+i+":"+qi,kind:"g",ref:[i,qi]});
         Array.prototype.forEach.call(opts.children,function(c,ci){c.disabled=true;if(ord[ci].ok)c.classList.add("right");});
         if(!op.ok)b.classList.add("wrong");
         why.textContent=q[2];why.hidden=false;
@@ -253,6 +524,17 @@ function renderLesson(){
     quiz.appendChild(el("div",{cls:"q"},[gapText(q[0]),opts,why]));
   });
   box.appendChild(el("h3",{text:"Practica"}));box.appendChild(quiz);
+  if(TR[i]){
+    var wh=el("h3",{text:"Ahora escríbelo tú"}),wp=el("p",{cls:"note",text:"Elegir entre opciones no basta: escribe la frase completa en inglés. Si fallas, vuelve a tu repaso de errores."});
+    var wbox=el("div",{cls:"wlist"});
+    TR[i].forEach(function(t,j){
+      var k="t:"+i+":"+j;
+      wbox.appendChild(el("div",{cls:"q"},[el("p",{cls:"qtext es",text:(j+1)+". "+t.es}),writeTask({prompt:t.es,accepted:t.en,allowClaude:true,
+        onDone:function(ok){logMin(1);if(ok)addXP(12);else mistake({key:k,kind:"t",ref:[i,j]});},
+        onChange:function(ok){if(ok){unMistake(k);addXP(12);}}})]));
+    });
+    box.appendChild(wh);box.appendChild(wp);box.appendChild(wbox);
+  }
   var row=el("div",{cls:"row"},[scoreEl]);
   row.appendChild(el("button",{cls:"btn ghost",type:"button",text:"Reintentar",onclick:renderLesson}));
   if(i<G.length-1)row.appendChild(el("button",{cls:"btn",type:"button",text:"Siguiente tema",onclick:function(){S.gsel=i+1;save();renderGlist();renderLesson();}}));
@@ -260,31 +542,77 @@ function renderLesson(){
 }
 
 /* ---------- Vocabulary ---------- */
+// Mazo: tarjetas base (V, clave = índice), por niveles (V2, "x"+i) y las del estudiante ("m"+id).
+var EXTRA_CATS=["B1 esencial","B2 esencial","C1 esencial","Mis palabras"];
+function deck(){
+  var d=[];
+  V.forEach(function(v,i){d.push({key:String(i),cat:v[0],en:v[1],es:v[2],eg:v[3]});});
+  V2.forEach(function(v,i){d.push({key:"x"+i,cat:v[0],en:v[1],es:v[2],eg:v[3]});});
+  (S.myCards||[]).forEach(function(c){d.push({key:"m"+c.id,cat:"Mis palabras",en:c.en,es:c.es,eg:c.eg||""});});
+  return d;
+}
 var curCard=null,flipped=false;
-function box(i){return (S.cards[i]&&S.cards[i].b)||1;}
+function box(k){return (S.cards[k]&&S.cards[k].b)||1;}
+function inCat(c){return S.cat==="Todas"||c.cat===S.cat;}
 function pickCard(){
-  var pool=[];V.forEach(function(v,i){if(S.cat==="Todas"||v[0]===S.cat)pool.push(i);});
-  var w=[];pool.forEach(function(i){var b=box(i);var n=b===1?8:b===2?4:b===3?2:b===4?1:0;if(b===5&&Math.random()<.15)n=1;for(var k=0;k<n;k++)w.push(i);});
+  var pool=deck().filter(inCat);
+  if(!pool.length){curCard=null;renderCard();return;}
+  var w=[];pool.forEach(function(c){var b=box(c.key);var n=b===1?8:b===2?4:b===3?2:b===4?1:0;if(b===5&&Math.random()<.15)n=1;for(var k=0;k<n;k++)w.push(c);});
   if(!w.length)w=pool;
-  var c;do{c=w[Math.floor(Math.random()*w.length)];}while(w.length>1&&c===curCard&&new Set(w).size>1);
+  var c,tries=0;do{c=w[Math.floor(Math.random()*w.length)];tries++;}while(curCard&&c.key===curCard.key&&tries<20);
   curCard=c;flipped=false;renderCard();
 }
-function renderCats(){var c=$("cats");c.innerHTML="";CATS.forEach(function(n){c.appendChild(el("button",{type:"button","aria-pressed":String(S.cat===n),text:n,onclick:function(){S.cat=n;save();renderCats();pickCard();}}));});}
+function renderCats(){var c=$("cats");c.innerHTML="";CATS.concat(EXTRA_CATS).forEach(function(n){c.appendChild(el("button",{type:"button","aria-pressed":String(S.cat===n),text:n,onclick:function(){S.cat=n;save();renderCats();renderBoxes();pickCard();}}));});}
+function renderDir(){
+  var seg=$("carddir");if(!seg)return;seg.innerHTML="";
+  [["en-es","Inglés → español","Gira la tarjeta"],["es-en","Español → inglés","Escribe la palabra"]].forEach(function(d){
+    seg.appendChild(el("button",{type:"button","aria-pressed":String((S.cardDir||"en-es")===d[0]),onclick:function(){S.cardDir=d[0];save();renderDir();flipped=false;renderCard();}},[el("b",{text:d[1]}),el("span",{text:d[2]})]));
+  });
+}
+function gradeCard(v,ok){
+  if(ok){S.cards[v.key]={b:Math.min(5,box(v.key)+1)};addXP(2);}else{S.cards[v.key]={b:1};save();}
+  logMin(0.3);renderBoxes();
+}
 function renderCard(){
-  var v=V[curCard],c=$("card");c.innerHTML="";
-  c.appendChild(el("span",{cls:"label",text:v[0]+" · caja "+box(curCard)}));
-  c.appendChild(el("div",{cls:"en",text:v[1]}));
-  if(flipped){c.appendChild(el("div",{cls:"es",text:v[2]}));c.appendChild(el("div",{cls:"eg",text:v[3]}));}
+  var c=$("card"),b=$("cardbtns");c.innerHTML="";b.innerHTML="";
+  var v=curCard;
+  if(!v){c.appendChild(el("div",{cls:"note",text:S.cat==="Mis palabras"?"Aún no has añadido palabras. Usa el formulario de abajo.":"No hay tarjetas en esta categoría."}));return;}
+  c.appendChild(el("span",{cls:"label",text:v.cat+" · caja "+box(v.key)}));
+  if((S.cardDir||"en-es")==="es-en"){
+    c.appendChild(el("div",{cls:"en",text:v.es}));
+    var task=writeTask({prompt:v.es,accepted:[v.en],placeholder:"Escríbelo en inglés…",allowOverride:true,
+      onDone:function(ok){gradeCard(v,ok);c.appendChild(el("div",{cls:"eg",text:v.eg}));b.innerHTML="";
+        b.appendChild(el("button",{cls:"btn ghost",type:"button",text:"Escuchar",onclick:function(){speak(v.en+". "+v.eg);}}));
+        var nx=el("button",{cls:"btn",type:"button",text:"Siguiente",onclick:pickCard});b.appendChild(nx);nx.focus({preventScroll:true});},
+      onChange:function(ok){if(ok){S.cards[v.key]={b:Math.min(5,box(v.key)+1)};save();renderBoxes();}}});
+    c.appendChild(task);task.focusInput();
+    b.appendChild(el("button",{cls:"btn ghost",type:"button",text:"Saltar",onclick:pickCard}));
+    return;
+  }
+  c.appendChild(el("div",{cls:"en",text:v.en}));
+  if(flipped){c.appendChild(el("div",{cls:"es",text:v.es}));if(v.eg)c.appendChild(el("div",{cls:"eg",text:v.eg}));}
   else c.appendChild(el("div",{cls:"note",text:"¿Qué significa? Dilo en voz alta y gira la tarjeta."}));
-  var b=$("cardbtns");b.innerHTML="";
-  b.appendChild(el("button",{cls:"btn ghost",type:"button",text:"Escuchar",onclick:function(){speak(flipped?v[1]+". "+v[3]:v[1]);}}));
+  b.appendChild(el("button",{cls:"btn ghost",type:"button",text:"Escuchar",onclick:function(){speak(flipped&&v.eg?v.en+". "+v.eg:v.en);}}));
   if(!flipped)b.appendChild(el("button",{cls:"btn",type:"button",text:"Girar",onclick:function(){flipped=true;renderCard();}}));
   else{
-    b.appendChild(el("button",{cls:"btn ghost",type:"button",text:"No la sabía",onclick:function(){S.cards[curCard]={b:1};save();renderBoxes();pickCard();}}));
-    b.appendChild(el("button",{cls:"btn",type:"button",text:"La sabía",onclick:function(){S.cards[curCard]={b:Math.min(5,box(curCard)+1)};addXP(2);renderBoxes();pickCard();}}));
+    b.appendChild(el("button",{cls:"btn ghost",type:"button",text:"No la sabía",onclick:function(){gradeCard(v,false);pickCard();}}));
+    b.appendChild(el("button",{cls:"btn",type:"button",text:"La sabía",onclick:function(){gradeCard(v,true);pickCard();}}));
   }
 }
-function renderBoxes(){var cnt=[0,0,0,0,0];V.forEach(function(v,i){if(S.cat==="Todas"||v[0]===S.cat)cnt[box(i)-1]++;});var b=$("boxes");b.innerHTML="";cnt.forEach(function(n,i){b.appendChild(el("span",{text:"Caja "+(i+1)+": "+n}));});b.appendChild(el("span",{text:"Dominadas: "+cnt[4]+"/"+cnt.reduce(function(a,c){return a+c;},0)}));}
+function renderBoxes(){var cnt=[0,0,0,0,0];deck().filter(inCat).forEach(function(v){cnt[box(v.key)-1]++;});var b=$("boxes");b.innerHTML="";cnt.forEach(function(n,i){b.appendChild(el("span",{text:"Caja "+(i+1)+": "+n}));});b.appendChild(el("span",{text:"Dominadas: "+cnt[4]+"/"+cnt.reduce(function(a,c){return a+c;},0)}));}
+function renderMyWords(){
+  var ul=$("mywords");if(!ul)return;ul.innerHTML="";
+  (S.myCards||[]).slice().reverse().forEach(function(c){
+    ul.appendChild(el("li",{},[el("span",{},[el("b",{text:c.en}),document.createTextNode(" · "+c.es)]),el("button",{cls:"btn ghost small",type:"button",text:"Quitar","aria-label":"Quitar "+c.en,onclick:function(){S.myCards=S.myCards.filter(function(x){return x.id!==c.id;});delete S.cards["m"+c.id];save();renderMyWords();renderBoxes();if(curCard&&curCard.key==="m"+c.id)pickCard();}})]));
+  });
+  if(!(S.myCards||[]).length)ul.appendChild(el("li",{cls:"note",text:"Todavía no hay palabras tuyas."}));
+}
+function initAddWord(){
+  var f=$("addword");if(!f)return;
+  f.addEventListener("submit",function(e){e.preventDefault();var en=$("nw-en").value.trim(),es=$("nw-es").value.trim(),eg=$("nw-eg").value.trim();if(!en||!es)return;
+    S.myCards=S.myCards||[];S.myCards.push({id:Date.now().toString(36),en:en,es:es,eg:eg});addXP(1);
+    f.reset();$("nw-en").focus();renderMyWords();renderBoxes();});
+}
 
 /* ---------- Writing ---------- */
 var curPrompt=S.prompt||0;
@@ -295,15 +623,15 @@ async function correct(){
   if(wc()<30){fb.innerHTML="";fb.appendChild(el("p",{cls:"note",text:"Escribe al menos 30 palabras para recibir una corrección útil."}));return;}
   var p=PROMPTS[curPrompt],btn=$("correct");btn.disabled=true;fb.innerHTML="";
   fb.appendChild(el("div",{cls:"panel"},[el("p",{cls:"note",text:"Corrigiendo… puede tardar hasta un minuto."})]));
-  var prompt="Eres un examinador experto de Cambridge English. Un estudiante hispanohablante que quiere llegar a B1/B2 ha escrito este texto.\n\nTAREA ("+p[0]+", "+p[3]+" palabras): "+p[2]+"\n\nTEXTO DEL ESTUDIANTE:\n\"\"\"\n"+text+"\n\"\"\"\n\nEvalúalo. nivel: A2, B1, B1+, B2, B2+ o C1. resumen: 2 frases en español. puntos: Contenido, Organizacion, Gramatica y Vocabulario de 1 a 5. errores: como máximo los 10 más importantes, con el fragmento exacto, la corrección y una explicación breve en español. texto_corregido: el texto completo corregido manteniendo el estilo del estudiante. mejoras_b2: 3 sugerencias en español para subir de nivel, con ejemplos en inglés.";
+  var prompt="Eres un examinador experto de Cambridge English. Un estudiante hispanohablante de inglés (nivel estimado: "+(S.level||"desconocido")+") ha escrito este texto.\n\nTAREA ("+p[0]+", "+p[3]+" palabras): "+p[2]+"\n\nTEXTO DEL ESTUDIANTE:\n\"\"\"\n"+text+"\n\"\"\"\n\nEvalúalo. nivel: A2, B1, B1+, B2, B2+, C1, C1+ o C2. resumen: 2 frases en español. puntos: Contenido, Organizacion, Gramatica y Vocabulario de 1 a 5. errores: como máximo los 10 más importantes, con el fragmento exacto, la corrección y una explicación breve en español. texto_corregido: el texto completo corregido manteniendo el estilo del estudiante. mejoras_b2: 3 sugerencias en español para subir al siguiente nivel, con ejemplos en inglés.";
   try{
     var raw=await ask({messages:[{role:"user",content:prompt}],effort:"medium",schema:FEEDBACK_SCHEMA});
-    renderFeedback(JSON.parse(raw));addXP(30);
+    renderFeedback(JSON.parse(raw));logMin(15);addXP(30);
   }catch(e){fb.innerHTML="";fb.appendChild(el("p",{cls:"note",text:errorText(e&&e.code)}));}
   finally{btn.disabled=false;}
 }
 var FEEDBACK_SCHEMA={type:"object",additionalProperties:false,required:["nivel","resumen","puntos","errores","texto_corregido","mejoras_b2"],properties:{
-  nivel:{type:"string",enum:["A2","B1","B1+","B2","B2+","C1"]},
+  nivel:{type:"string",enum:["A2","B1","B1+","B2","B2+","C1","C1+","C2"]},
   resumen:{type:"string"},
   puntos:{type:"object",additionalProperties:false,required:["Contenido","Organizacion","Gramatica","Vocabulario"],properties:{Contenido:{type:"integer"},Organizacion:{type:"integer"},Gramatica:{type:"integer"},Vocabulario:{type:"integer"}}},
   errores:{type:"array",items:{type:"object",additionalProperties:false,required:["original","correccion","explicacion"],properties:{original:{type:"string"},correccion:{type:"string"},explicacion:{type:"string"}}}},
@@ -318,14 +646,14 @@ function renderFeedback(r){
   if(r.puntos&&typeof r.puntos==="object"){var sc=el("div",{cls:"scores"});Object.keys(r.puntos).forEach(function(k){sc.appendChild(el("div",{},[el("span",{cls:"label",text:SCORE_LABELS[k]||k}),el("b",{text:String(r.puntos[k])+"/5"})]));});p.appendChild(sc);}
   if(Array.isArray(r.errores)&&r.errores.length){var e=el("div",{},[el("h3",{text:"Errores ("+r.errores.length+")"})]);r.errores.forEach(function(x){e.appendChild(el("div",{cls:"err"},[el("span",{},[el("del",{text:String(x.original||"")}),document.createTextNode(" → "),el("ins",{text:String(x.correccion||"")})]),el("span",{cls:"note",text:String(x.explicacion||"")})]));});p.appendChild(e);}
   if(r.texto_corregido){p.appendChild(el("h3",{text:"Texto corregido"}));p.appendChild(el("p",{style:"white-space:pre-wrap;background:var(--bg);padding:12px;border-radius:6px",text:String(r.texto_corregido)}));p.appendChild(el("button",{cls:"btn ghost",type:"button",text:"Escuchar el texto corregido",style:"justify-self:start",onclick:function(){speak(String(r.texto_corregido).slice(0,1900));}}));}
-  if(Array.isArray(r.mejoras_b2)){var m=el("ul",{style:"margin:0;padding-left:1.2em;display:grid;gap:6px"});r.mejoras_b2.forEach(function(x){m.appendChild(el("li",{text:String(x)}));});p.appendChild(el("h3",{text:"Para subir a B2"}));p.appendChild(m);}
+  if(Array.isArray(r.mejoras_b2)){var m=el("ul",{style:"margin:0;padding-left:1.2em;display:grid;gap:6px"});r.mejoras_b2.forEach(function(x){m.appendChild(el("li",{text:String(x)}));});p.appendChild(el("h3",{text:"Para subir de nivel"}));p.appendChild(m);}
   fb.appendChild(p);
 }
 
 /* ---------- Conversation ---------- */
 var turns=[],chatCtl=null;
 function sceneIdx(){return Number($("scene").value)||0;}
-function rules(){var s=SCENES[sceneIdx()];return "You are an English conversation tutor for a Spanish-speaking learner aiming for B1–B2. Role-play: "+s[1]+"\nRules:\n1. Stay in character and reply in natural English at B1–B2 level, 2–4 sentences, and end with a question to keep the conversation going.\n2. After your reply, write a line containing only ---- and then, IN SPANISH, a short correction of the student's last message: list each grammar or vocabulary mistake as «original → corrección: explicación breve», and suggest one more natural or B2-level way to say one of their sentences. If there were no mistakes, write «¡Sin errores!» and give one B2 expression they could use.\n3. If the student writes in Spanish, gently ask them in English to try in English and help with a key phrase.";}
+function rules(){var s=SCENES[sceneIdx()];return "You are an English conversation tutor for a Spanish-speaking learner whose estimated level is "+(S.level||"B1")+". Role-play: "+s[1]+"\nRules:\n1. Stay in character and reply in natural English pitched slightly above the learner's level, 2–4 sentences, and end with a question to keep the conversation going.\n2. After your reply, write a line containing only ---- and then, IN SPANISH, a short correction of the student's last message: list each grammar or vocabulary mistake as «original → corrección: explicación breve», and suggest one more natural or higher-level way to say one of their sentences. If there were no mistakes, write «¡Sin errores!» and give one more advanced expression they could use.\n3. If the student writes in Spanish, gently ask them in English to try in English and help with a key phrase.";}
 function addMsg(role,text){
   var c=$("chat"),parts=role==="bot"?String(text).split(/\n-{3,}\n?/):[text];
   var m=el("div",{cls:"msg "+(role==="me"?"me":"bot")},[document.createTextNode(parts[0].trim())]);
@@ -340,7 +668,7 @@ async function send(ev){
   var bubble=addMsg("bot","…");$("send").disabled=true;chatCtl=new AbortController();
   try{
     var text=await ask({system:rules(),messages:turns.slice(),effort:"low",signal:chatCtl.signal,onText:function(full){bubble.firstChild.textContent=full.split(/\n-{3,}/)[0];}});
-    turns.push({role:"assistant",content:text});bubble.remove();addMsg("bot",text);addXP(5);
+    turns.push({role:"assistant",content:text});bubble.remove();addMsg("bot",text);logMin(1.5);addXP(5);
     if(turns.length>26)turns=turns.slice(0,2).concat(turns.slice(-24));
   }catch(e){bubble.remove();turns.pop();if(e&&e.code!=="cancelled")addMsg("bot","("+errorText(e&&e.code)+")");}
   finally{$("send").disabled=false;}
@@ -365,16 +693,16 @@ function initMic(){
 }
 
 /* ---------- Routing ---------- */
-var VIEWS=["bienvenida","plan","test","gramatica","vocabulario","escritura","conversacion","recursos","ajustes"];
+var VIEWS=["bienvenida","plan","test","practica","gramatica","vocabulario","escritura","conversacion","recursos","ajustes"];
 function route(){var h=(location.hash||"#plan").slice(1);if(VIEWS.indexOf(h)<0)h="plan";
   if(!S.onboarded&&h!=="test")h="bienvenida";
   if(S.onboarded&&h==="bienvenida")h="plan";
   document.body.classList.toggle("onboarding",!S.onboarded);
-  if(h==="test")renderTestView();VIEWS.forEach(function(v){$("v-"+v).hidden=v!==h;});Array.prototype.forEach.call($("tabs").children,function(a){if(a.getAttribute("href")==="#"+h)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});if(h==="gramatica"){renderGlist();renderLesson();}}
+  if(h==="test")renderTestView();VIEWS.forEach(function(v){$("v-"+v).hidden=v!==h;});Array.prototype.forEach.call($("tabs").children,function(a){if(a.getAttribute("href")==="#"+h)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});if(h==="gramatica"){renderGlist();renderLesson();}if(h==="practica")renderPractice();if(h==="plan")renderPlan();}
 window.addEventListener("hashchange",function(){route();window.scrollTo(0,0);});
 
 /* ---------- Boot ---------- */
-renderStats();renderPlan();renderGlist();renderLesson();renderCats();renderBoxes();pickCard();renderPrompts();
+renderStats();renderPlan();renderGlist();renderLesson();renderDir();renderCats();renderBoxes();pickCard();renderMyWords();initAddWord();renderPrompts();renderBadge();
 SCENES.forEach(function(s,i){$("scene").appendChild(el("option",{value:String(i),text:s[0]}));});
 try{var sc=localStorage.getItem(LS+":scene");if(sc)$("scene").value=sc;var dr=localStorage.getItem(LS+":draft");if(dr)$("essay").value=dr;}catch(e){}
 wc();startScene();route();

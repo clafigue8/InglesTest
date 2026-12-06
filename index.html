@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Método de 12 semanas para pasar de A2/B1 a B2 en inglés: test de nivel, gramática, vocabulario, escritura y conversación.">
+<meta name="description" content="Método de inglés por niveles del MCER (A1 a C2): test adaptativo, frases escritas, dictado, repaso de errores, control semanal y modo intensivo.">
 <meta name="color-scheme" content="light dark">
 <title>Ruta B2</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%236a4cff'/%3E%3Ctext x='16' y='22' font-family='sans-serif' font-size='15' font-weight='700' fill='white' text-anchor='middle'%3EB2%3C/text%3E%3C/svg%3E">
@@ -15,24 +15,25 @@
 <header class="wrap">
   <div class="top">
     <div>
-      <span class="label">Método de 12 semanas · Marco Común Europeo (MCER)</span>
+      <span class="label">16 unidades · Marco Común Europeo (MCER)</span>
       <h1>Ruta B2</h1>
-      <p>De A2/B1 a B2 con 45 minutos al día: gramática con ejercicios, vocabulario con repetición espaciada, escritura corregida y conversación con un tutor.</p>
+      <p>Del B1 al C1 escribiendo frases de verdad, con dictados, repaso de tus errores y un control semanal que mide si avanzas. Ritmo estándar o intensivo, con las horas reales que lleva cada nivel.</p>
     </div>
     <div class="stats">
       <div class="stat"><span class="label">XP</span><b id="xp">0</b></div>
       <div class="stat"><span class="label">Racha</span><b id="streak">0</b></div>
       <div class="stat"><span class="label">Plan</span><b id="planpct">0%</b></div>
+      <div class="stat"><span class="label">Horas</span><b id="hours">0h</b></div>
     </div>
   </div>
   <div class="ruler" aria-label="Escala MCER">
     <div class="ruler-track" id="ruler"></div>
-    <div class="ruler-legend"><span><i class="sw" style="background:var(--accent)"></i><span id="nowtxt">Haz el test para estimar tu nivel</span></span><span><i class="sw" style="background:var(--mark)"></i>Meta: B1 → B2</span></div>
+    <div class="ruler-legend"><span><i class="sw" style="background:var(--accent)"></i><span id="nowtxt">Haz el test para estimar tu nivel</span></span><span><i class="sw" style="background:var(--mark)"></i><span id="metatxt">Meta: tu siguiente nivel</span></span></div>
   </div>
 </header>
 
 <nav><div class="wrap tabs" id="tabs">
-  <a href="#plan">Plan</a><a href="#test">Test de nivel</a><a href="#gramatica">Gramática</a><a href="#vocabulario">Vocabulario</a><a href="#escritura">Escritura</a><a href="#conversacion">Conversación</a><a href="#recursos">Recursos</a><a href="#ajustes">Ajustes</a>
+  <a href="#plan">Plan</a><a href="#test">Test de nivel</a><a href="#practica">Práctica</a><a href="#gramatica">Gramática</a><a href="#vocabulario">Vocabulario</a><a href="#escritura">Escritura</a><a href="#conversacion">Conversación</a><a href="#recursos">Recursos</a><a href="#ajustes">Ajustes</a>
 </div></nav>
 
 <main class="wrap">
@@ -40,14 +41,10 @@
     <div id="startbanner"></div>
     <div class="grid" style="display:grid;gap:10px">
       <h2>Tu rutina diaria</h2>
-      <p class="intro">La constancia gana a la intensidad. Haz esta sesión 5 días por semana y marca las tareas de cada semana al completarlas.</p>
+      <p class="intro">Cada sesión mezcla recordar (repaso), producir (escribir frases) y escuchar (dictado). Marca las tareas de cada unidad al completarlas.</p>
     </div>
-    <div class="panel routine">
-      <div><b>10 min</b><span>Vocabulario: repasa tarjetas (pestaña Vocabulario)</span></div>
-      <div><b>10 min</b><span>Gramática: tema de la semana y sus ejercicios</span></div>
-      <div><b>15 min</b><span>Listening: un episodio corto con transcripción</span></div>
-      <div><b>10 min</b><span>Output: escribe o conversa en voz alta</span></div>
-    </div>
+    <div class="panel routine" id="routine"></div>
+    <div id="hourspanel"></div>
     <div id="phases" style="display:grid;gap:26px"></div>
   </section>
 
@@ -55,15 +52,15 @@
     <div class="panel welcome">
       <span class="label">Bienvenida</span>
       <h2>Primero, descubramos tu nivel real</h2>
-      <p class="intro">Un test adaptativo de 10 a 20 preguntas: si aciertas, la siguiente es más difícil; si fallas, más fácil. En unos 8 minutos sabrás tu nivel del MCER y en qué semana del plan te conviene empezar.</p>
+      <p class="intro">Un test adaptativo de 10 a 20 preguntas: si aciertas, la siguiente es más difícil; si fallas, más fácil. En unos 8 minutos sabrás tu nivel del MCER (de A1 a C2), en qué unidad te conviene empezar y cuántas horas te separan del siguiente nivel.</p>
       <ul class="facts">
         <li><b>Adaptativo</b><span>Cada pregunta se elige según tus respuestas anteriores.</span></li>
         <li><b>Más que aciertos</b><span>Pesa la dificultad de cada pregunta y descuenta las respuestas al azar.</span></li>
-        <li><b>Tú decides</b><span>Al terminar, empiezas en tu nivel o desde la semana 1.</span></li>
+        <li><b>Tú decides</b><span>Al terminar, eliges ritmo (estándar o intensivo) y empiezas en tu nivel o desde la unidad 1.</span></li>
       </ul>
       <div class="row">
         <button class="btn" type="button" id="welcome-start">Empezar el test</button>
-        <button class="btn ghost" type="button" id="welcome-skip">Saltar y empezar desde la semana 1</button>
+        <button class="btn ghost" type="button" id="welcome-skip">Saltar y empezar desde la unidad 1</button>
       </div>
     </div>
   </section>
@@ -72,19 +69,37 @@
     <div id="testbox" style="display:grid;gap:16px"></div>
   </section>
 
+  <section class="view" id="v-practica" hidden>
+    <div style="display:grid;gap:8px"><h2>Práctica activa</h2><p class="intro">Aquí se aprende de verdad: repasas tus errores justo antes de olvidarlos, entrenas el oído con dictados y mides cada semana si subes de nivel.</p></div>
+    <div class="seg tabs3" id="pmodes" role="group" aria-label="Tipo de práctica"></div>
+    <div id="practicebox" style="display:grid;gap:16px"></div>
+  </section>
+
   <section class="view" id="v-gramatica" hidden>
-    <div style="display:grid;gap:8px"><h2>Gramática B1–B2</h2><p class="intro">Los 12 temas que separan un B1 de un B2, con la explicación en español, ejemplos y los errores típicos de hispanohablantes.</p></div>
+    <div style="display:grid;gap:8px"><h2>Gramática B1–C1</h2><p class="intro">16 temas con explicación en español, ejemplos, el error típico de hispanohablantes, ejercicios y frases para escribir tú.</p></div>
     <div class="glist" id="glist"></div>
     <div class="panel lesson" id="lesson"></div>
   </section>
 
   <section class="view" id="v-vocabulario" hidden>
-    <div style="display:grid;gap:8px"><h2>Vocabulario con repetición espaciada</h2><p class="intro">Sistema Leitner: si aciertas, la tarjeta sube de caja y aparece menos; si fallas, vuelve a la caja 1. Di la palabra en voz alta antes de girarla.</p></div>
+    <div style="display:grid;gap:8px"><h2>Vocabulario con repetición espaciada</h2><p class="intro">Sistema Leitner: si aciertas, la tarjeta sube de caja y aparece menos; si fallas, vuelve a la caja 1. En modo «Español → inglés» escribes la palabra: cuesta más y se recuerda mejor.</p></div>
+    <div class="seg" id="carddir" role="group" aria-label="Dirección de las tarjetas"></div>
     <div class="filters" id="cats"></div>
     <div class="deck">
       <div class="card" id="card"></div>
       <div class="row" id="cardbtns"></div>
       <div class="boxes" id="boxes"></div>
+    </div>
+    <div class="panel" style="display:grid;gap:12px">
+      <h3>Mis palabras</h3>
+      <p class="note">Añade las palabras que encuentres en series, lecturas o conversaciones. Entran en tu mazo con repetición espaciada.</p>
+      <form class="addword" id="addword">
+        <input type="text" id="nw-en" placeholder="Inglés (p. ej. take for granted)" autocomplete="off" required aria-label="Palabra en inglés">
+        <input type="text" id="nw-es" placeholder="Español" autocomplete="off" required aria-label="Traducción al español">
+        <input type="text" id="nw-eg" placeholder="Frase de ejemplo (opcional)" autocomplete="off" aria-label="Frase de ejemplo">
+        <button class="btn">Añadir</button>
+      </form>
+      <ul class="mywords" id="mywords"></ul>
     </div>
   </section>
 
@@ -153,11 +168,11 @@
     </form>
     <div class="panel" style="display:grid;gap:8px">
       <h3>Tu progreso</h3>
-      <p class="note">El progreso (XP, racha, plan, tarjetas) se guarda en este navegador. Si cambias de dispositivo o borras los datos del navegador, empieza de cero.</p>
+      <p class="note">El progreso (XP, racha, plan, tarjetas, horas, errores y controles) se guarda en este navegador. Si cambias de dispositivo o borras los datos del navegador, empieza de cero.</p>
     </div>
   </section>
 </main>
-<footer class="wrap" style="padding-block:24px 40px;color:var(--muted);font-size:.85rem;border-top:1px solid var(--line)">Ruta B2 · Método de estudio de inglés por niveles del MCER.</footer>
+<footer class="wrap" style="padding-block:24px 40px;color:var(--muted);font-size:.85rem;border-top:1px solid var(--line)">Ruta B2 · Método de estudio de inglés por niveles del MCER. Las horas por nivel son estimaciones orientativas.</footer>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>
