@@ -1,6 +1,6 @@
-# Ruta B2
+# Learningall
 
-Sitio web estático para subir tu nivel de inglés por los niveles del Marco Común Europeo (MCER), del B1 al C1, con un test que mide de A1 a C2.
+Sitio web estático para aprender idiomas por los niveles del Marco Común Europeo (MCER). Hoy incluye inglés (del B1 al C1, con un test que mide de A1 a C2); el francés está en preparación.
 
 ## Qué incluye
 
