@@ -1,6 +1,6 @@
 // Simula estudiantes con un nivel real conocido y comprueba que el test adaptativo lo detecta.
 // Ejecuta: node tests/placement.test.mjs
-import { BANK } from "../js/data.js";
+import { BANK } from "../js/lang/en.js";
 import * as P from "../js/placement.js";
 
 function simulate(trueTheta, priorMean, answerFn) {

@@ -292,3 +292,36 @@ export const V2=[
  ["C1 esencial","scrutiny","escrutinio","The plan is under close scrutiny."],
  ["C1 esencial","ubiquitous","omnipresente","Smartphones have become ubiquitous."]
 ];
+
+// Configuración del idioma: textos de la interfaz, voz, tutor y recursos.
+export const LANG={
+ code:"en",name:"Inglés",lower:"inglés",speech:"en-GB",recog:"en-US",
+ header:"Del B1 al C1 escribiendo frases de verdad, con dictados, repaso de tus errores y un control semanal que mide si avanzas. Ritmo estándar o intensivo, con las horas reales que lleva cada nivel.",
+ grammarTitle:"Gramática B1–C1",
+ grammarIntro:"16 temas con explicación en español, ejemplos, el error típico de hispanohablantes, ejercicios y frases para escribir tú.",
+ exam:"Cambridge English",examShort:"Cambridge",words:"words",
+ essayPlaceholder:"Start writing here...",chatPlaceholder:"Write in English...",
+ vocabLevel:"B1",startUnit:null,
+ startText:"El plan empieza consolidando las bases del B1, justo lo que necesitas.",
+ levelText:{"A1":"Nivel inicial. Entiendes frases muy básicas. El plan arranca en la unidad 1; dedica tiempo extra al vocabulario y a los dictados de nivel A2.",
+  "A1+":"Inicial alto. Ya entiendes frases sencillas; la fase 1 te llevará hacia el B1, con mucho vocabulario y dictado.",
+  "A2":"Nivel básico. Te defiendes en situaciones cotidianas. La fase 1 está pensada para llevarte al B1.",
+  "A2+":"Básico alto: estás a las puertas del B1. La fase 1 te dará la base que falta.",
+  "B1":"Intermedio. Te comunicas en la mayoría de situaciones. Puedes saltarte las dos primeras unidades.",
+  "B1+":"Intermedio alto. Dominas lo esencial del B1; la fase 2 te prepara para el salto al B2.",
+  "B2":"Intermedio avanzado. Ya tienes B2: la fase 3 consolida las estructuras más difíciles.",
+  "B2+":"B2 sólido. Te acercas al C1: termina la fase 3 y pasa a las estructuras avanzadas.",
+  "C1":"Avanzado. La fase 4 trabaja las estructuras de C1; practica mucho escritura y conversación.",
+  "C1+":"C1 sólido. Te acercas al C2: la fase 4 y la lectura y escucha de material auténtico son tu camino.",
+  "C2":"Dominio. Estás por encima del plan: úsalo para mantener el nivel con dictados, escritura y conversación."},
+ tutorRules:function(scene,level){return "You are an English conversation tutor for a Spanish-speaking learner whose estimated level is "+level+". Role-play: "+scene+"\nRules:\n1. Stay in character and reply in natural English pitched slightly above the learner's level, 2–4 sentences, and end with a question to keep the conversation going.\n2. After your reply, write a line containing only ---- and then, IN SPANISH, a short correction of the student's last message: list each grammar or vocabulary mistake as «original → corrección: explicación breve», and suggest one more natural or higher-level way to say one of their sentences. If there were no mistakes, write «¡Sin errores!» and give one more advanced expression they could use.\n3. If the student writes in Spanish, gently ask them in English to try in English and help with a key phrase.";},
+ resources:[
+  ["BBC Learning English","https://www.bbc.co.uk/learningenglish/","6 Minute English: episodios cortos con transcripción. Ideal para el listening diario."],
+  ["British Council LearnEnglish","https://learnenglish.britishcouncil.org/","Lecturas y audios clasificados por nivel B1 y B2 con ejercicios."],
+  ["News in Levels","https://www.newsinlevels.com/","La misma noticia en tres niveles de dificultad, con audio."],
+  ["YouGlish","https://youglish.com/","Escucha cómo pronuncian una palabra nativos en miles de vídeos."],
+  ["Write & Improve","https://writeandimprove.com/","Corrector de redacciones de Cambridge con nivel MCER estimado."],
+  ["Cambridge English","https://www.cambridgeenglish.org/","Exámenes de muestra de B1 Preliminary y B2 First para el simulacro final."]],
+ tips:["Pon series en inglés con subtítulos en inglés, nunca en español.","Shadowing: repite en voz alta 2–3 minutos de audio imitando ritmo y entonación.","Aprende frases completas (collocations), no palabras sueltas.","Cambia el idioma del móvil y de tus redes sociales a inglés.","Cada domingo, escribe 5 frases sobre tu semana usando la gramática estudiada."],
+ writeTool:["Write & Improve","https://writeandimprove.com/"]
+};

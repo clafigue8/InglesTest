@@ -1,4 +1,4 @@
-import { PHASES, BANK, G, V, V2, TR, CATS, PROMPTS, SCENES } from "./data.js";
+import { PHASES, BANK, G, V, V2, TR, CATS, PROMPTS, SCENES } from "./lang/en.js";
 import * as X from "./practice.js";
 import * as P from "./placement.js";
 import { ask, getKey, setKey, errorText, MODEL } from "./claude.js";
