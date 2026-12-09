@@ -110,7 +110,7 @@ Sin esto, el sitio funciona igual y guarda el progreso solo en el navegador.
 3. **Authentication → Settings → Authorized domains**: añade el dominio donde publicas el sitio (por ejemplo `tu-usuario.github.io`).
 4. **Firestore Database → Crear base de datos** (modo producción, la región más cercana).
 5. **Firestore → Reglas**: pega el contenido de `firestore.rules` y publica.
-6. **Configuración del proyecto → Tus apps → Web (`</>`)**: registra una app y copia el objeto `firebaseConfig` en `js/firebase-config.js`. Estos valores no son secretos; la seguridad la dan las reglas.
+6. **Configuración del proyecto → Tus apps → Web (`</>`)**: registra una app y copia el objeto `firebaseConfig` en `js/firebase-config.js` (este repositorio ya tiene la del proyecto Learningall). Estos valores no son secretos; la seguridad la dan las reglas.
 7. Sube los cambios. Aparecerá la pestaña **Entrar**.
 
 **Hacerte administrador**: crea tu cuenta en el sitio, abre **Entrar → Privacidad y borrar la cuenta** y copia tu identificador de usuario. En Firestore, crea la colección `admins` con un documento cuyo ID sea ese identificador (sin campos o con uno cualquiera). Al recargar verás la pestaña **Admin**. Nadie puede hacerse administrador desde el sitio.

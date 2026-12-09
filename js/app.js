@@ -4,7 +4,8 @@ import * as P from "./placement.js";
 import { ask, getKey, setKey, errorText, MODEL } from "./claude.js";
 import * as cloud from "./cloud.js";
 
-var LS="rutab2:v1";
+var LANG_CODE="en";
+var LS=LANG_CODE==="en"?"rutab2:v1":"rutab2:"+LANG_CODE+":v1";
 var S={xp:0,days:[],plan:{},level:null,grammar:{},cards:{},cat:"Todas",onboarded:false,startWeek:1,test:null,mode:"estandar",minutes:0,review:[],history:[],myCards:[],cardDir:"en-es"};
 try{var raw=localStorage.getItem(LS);if(raw){var o=JSON.parse(raw);for(var k in o)S[k]=o[k];if(o.onboarded===undefined&&(o.level||o.xp>0))S.onboarded=true;}}catch(e){}
 function save(){S.updatedAt=Date.now();try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}queueSync();}
@@ -700,13 +701,13 @@ function initMic(){
 var cloudUser=null,amAdmin=false,syncReady=false,syncTimer=null,syncMsg="",pendingChoice=null,authMode="entrar";
 function setIntent(type,method){try{sessionStorage.setItem(LS+":intent",JSON.stringify({type:type,method:method}));}catch(e){}}
 function takeIntent(){try{var v=sessionStorage.getItem(LS+":intent");sessionStorage.removeItem(LS+":intent");return v?JSON.parse(v):null;}catch(e){return null;}}
-function track(type,detail){if(syncReady)cloud.track(type,detail);}
+function track(type,detail){if(syncReady)cloud.track(type,detail,LANG_CODE);}
 function summary(){return{level:S.level||null,xp:S.xp||0,minutes:S.minutes||0,mode:modeKey(),startWeek:startWeek(),planPct:planPct(),streak:streak(),reviewQueue:(S.review||[]).length,checks:(S.history||[]).length};}
 function queueSync(){if(!syncReady)return;clearTimeout(syncTimer);syncTimer=setTimeout(pushNow,2500);}
 function pushNow(){
   clearTimeout(syncTimer);syncTimer=null;if(!syncReady)return Promise.resolve();
   setSync("Guardando…");
-  return cloud.saveState(S,summary()).then(function(){setSync("Guardado en tu cuenta a las "+new Date().toLocaleTimeString("es", {hour:"2-digit",minute:"2-digit"}));})
+  return cloud.saveState(LANG_CODE,S,summary()).then(function(){setSync("Guardado en tu cuenta a las "+new Date().toLocaleTimeString("es", {hour:"2-digit",minute:"2-digit"}));})
     .catch(function(){setSync("Sin conexión: se guardará cuando vuelva internet.");});
 }
 function setSync(m){syncMsg=m;var n=$("syncmsg");if(n)n.textContent=m;var h=$("acctbtn");if(h)h.title=m;}
@@ -716,11 +717,11 @@ function applyRemote(st){
   try{localStorage.setItem(LS,JSON.stringify(st));}catch(e){}
   location.reload();
 }
-function wipeLocal(){try{localStorage.removeItem(LS);localStorage.removeItem(LS+":draft");}catch(e){}}
+function wipeLocal(){try{["rutab2:v1","rutab2:fr:v1"].forEach(function(k){localStorage.removeItem(k);localStorage.removeItem(k+":draft");});}catch(e){}}
 function onUser(u){
   cloudUser=u;syncReady=false;amAdmin=false;pendingChoice=null;renderAcctBtn();
   if(!u){renderAccount();route();return;}
-  cloud.loadState().then(function(remote){
+  cloud.loadState(LANG_CODE).then(function(remote){
     var rs=remote&&remote.state;
     if(!rs){S.uid=u.uid;syncReady=true;save();pushNow();}
     else if(S.uid===u.uid){
@@ -832,7 +833,9 @@ function renderAdmin(){
   cloud.listUsers().then(function(users){
     status.remove();
     var now=Date.now(),week=users.filter(function(u){return u.lastActive&&now-u.lastActive.getTime()<7*864e5;}).length;
-    var hours=users.reduce(function(a,u){return a+(u.summary.minutes||0);},0)/60;
+    function langs(u){return Object.keys(u.summary||{}).filter(function(k){return u.summary[k]&&typeof u.summary[k]==="object";});}
+    function mins(u){return langs(u).reduce(function(a,k){return a+(u.summary[k].minutes||0);},0);}
+    var hours=users.reduce(function(a,u){return a+mins(u);},0)/60;
     var st=el("div",{cls:"scores"},[
       el("div",{},[el("span",{cls:"label",text:"Usuarios"}),el("b",{text:String(users.length)})]),
       el("div",{},[el("span",{cls:"label",text:"Activos 7 días"}),el("b",{text:String(week)})]),
@@ -840,12 +843,12 @@ function renderAdmin(){
     ]);
     box.appendChild(el("div",{cls:"panel",style:"display:grid;gap:12px"},[el("h3",{text:"Resumen"}),st]));
     var tbl=el("table",{cls:"utable"});
-    tbl.appendChild(el("thead",{},[el("tr",{},["Usuario","Nivel","Horas","Plan","Última vez"].map(function(h){return el("th",{text:h});}))]));
+    tbl.appendChild(el("thead",{},[el("tr",{},["Usuario","Idioma y nivel","Horas","Última vez"].map(function(h){return el("th",{text:h});}))]));
     var tb=el("tbody");
     users.forEach(function(u){
       var tr=el("tr",{cls:adminSel===u.uid?"sel":"",tabindex:"0",onclick:function(){adminSel=u.uid;renderAdmin();},onkeydown:function(e){if(e.key==="Enter"){adminSel=u.uid;renderAdmin();}}},[
         el("td",{},[el("b",{text:u.name||u.email||u.uid.slice(0,8)}),u.name?el("span",{cls:"note",text:" "+u.email}):null]),
-        el("td",{text:u.summary.level||"—"}),el("td",{text:((u.summary.minutes||0)/60).toFixed(1)}),el("td",{text:(u.summary.planPct||0)+"%"}),el("td",{text:fmtDate(u.lastActive)})]);
+        el("td",{text:langs(u).map(function(k){return k.toUpperCase()+" "+(u.summary[k].level||"—")+" · "+(u.summary[k].planPct||0)+"%";}).join("\n")||"—",style:"white-space:pre-line"}),el("td",{text:(mins(u)/60).toFixed(1)}),el("td",{text:fmtDate(u.lastActive)})]);
       tb.appendChild(tr);
     });
     tbl.appendChild(tb);
@@ -856,10 +859,10 @@ function renderAdmin(){
       box.appendChild(ev);
       cloud.listEvents(adminSel).then(function(list){
         ev.lastChild.remove();
-        if(u){var s=u.summary;ev.appendChild(el("p",{cls:"note",text:"Ritmo "+(s.mode||"—")+" · unidad de inicio "+(s.startWeek||1)+" · racha "+(s.streak||0)+" días · "+(s.reviewQueue||0)+" errores en repaso · "+(s.checks||0)+" tests y controles · "+(s.xp||0)+" XP"}));}
+        if(u)langs(u).forEach(function(k){var s=u.summary[k];ev.appendChild(el("p",{cls:"note",text:k.toUpperCase()+": nivel "+(s.level||"—")+" · ritmo "+(s.mode||"—")+" · unidad de inicio "+(s.startWeek||1)+" · plan "+(s.planPct||0)+"% · "+((s.minutes||0)/60).toFixed(1)+" h · racha "+(s.streak||0)+" días · "+(s.reviewQueue||0)+" errores en repaso · "+(s.checks||0)+" tests y controles · "+(s.xp||0)+" XP"}));});
         if(!list.length){ev.appendChild(el("p",{cls:"note",text:"Sin actividad registrada."}));return;}
         var ul=el("ul",{cls:"events"});
-        list.forEach(function(e){ul.appendChild(el("li",{},[el("span",{cls:"note",text:fmtDate(e.at)}),el("b",{text:EVENT_NAMES[e.type]||e.type}),el("span",{text:eventText(e)})]));});
+        list.forEach(function(e){ul.appendChild(el("li",{},[el("span",{cls:"note",text:fmtDate(e.at)}),el("b",{text:(e.lang||"en").toUpperCase()+" · "+(EVENT_NAMES[e.type]||e.type)}),el("span",{text:eventText(e)})]));});
         ev.appendChild(ul);
       }).catch(function(e){ev.lastChild.textContent="Error: "+((e&&e.code)||e);});
     }

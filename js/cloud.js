@@ -4,7 +4,7 @@ import { firebaseConfig } from "./firebase-config.js";
 
 // Para probar en local con los emuladores: http://localhost:8000/?emu=1
 const EMU = typeof location !== "undefined" && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]emu=1\b/.test(location.search);
-const CONFIG = firebaseConfig || (EMU ? { apiKey: "demo-key", authDomain: "localhost", projectId: "demo-inglestest" } : null);
+const CONFIG = EMU ? { apiKey: "demo-key", authDomain: "localhost", projectId: "demo-inglestest" } : firebaseConfig;
 
 export const enabled = !!CONFIG;
 let F = null, auth = null, db = null, user = null;
@@ -58,38 +58,43 @@ export function authError(e) {
 }
 
 /* ---------- Progreso ---------- */
-// users/{uid}: { email, name, stateJson, updatedAt, lastActive, summary }
-export async function loadState() {
-  const s = await F.getDoc(F.doc(db, "users", user.uid));
+// users/{uid}:                 { email, name, lastActive, summary: { en: {...}, fr: {...} } }
+// users/{uid}/progress/{lang}: { stateJson, updatedAt }   (un documento por idioma)
+// users/{uid}/events/{id}:     { type, detail, at, lang }
+export async function loadState(lang) {
+  const s = await F.getDoc(F.doc(db, "users", user.uid, "progress", lang));
   if (!s.exists()) return null;
   const d = s.data();
   let state = null;
   try { state = d.stateJson ? JSON.parse(d.stateJson) : null; } catch { state = null; }
   return { state, updatedAt: d.updatedAt || 0 };
 }
-export async function saveState(state, summary) {
-  await F.setDoc(F.doc(db, "users", user.uid), {
-    email: user.email || "", name: user.displayName || "",
-    stateJson: JSON.stringify(state), updatedAt: state.updatedAt || Date.now(),
-    lastActive: F.serverTimestamp(), summary,
-  });
+export async function saveState(lang, state, summary) {
+  const batch = F.writeBatch(db);
+  batch.set(F.doc(db, "users", user.uid, "progress", lang), { stateJson: JSON.stringify(state), updatedAt: state.updatedAt || Date.now() });
+  batch.set(F.doc(db, "users", user.uid), {
+    email: user.email || "", name: user.displayName || "", lastActive: F.serverTimestamp(), summary: { [lang]: summary },
+  }, { merge: true });
+  await batch.commit();
 }
 
 /* ---------- Registro de actividad ---------- */
-// users/{uid}/events/{id}: { type, detail, at }
-export function track(type, detail) {
+export function track(type, detail, lang) {
   if (!user || !db) return;
-  F.addDoc(F.collection(db, "users", user.uid, "events"), { type, detail: detail || {}, at: F.serverTimestamp() })
+  F.addDoc(F.collection(db, "users", user.uid, "events"), { type, detail: detail || {}, lang: lang || "en", at: F.serverTimestamp() })
     .catch(() => { /* sin conexión: no bloquea al estudiante */ });
 }
 
 /** Borra la cuenta y todos sus datos en la nube. */
 export async function deleteAccount() {
-  const evs = await F.getDocs(F.collection(db, "users", user.uid, "events"));
-  let batch = F.writeBatch(db), n = 0;
-  for (const d of evs.docs) { batch.delete(d.ref); if (++n % 400 === 0) { await batch.commit(); batch = F.writeBatch(db); } }
-  batch.delete(F.doc(db, "users", user.uid));
-  await batch.commit();
+  const refs = [];
+  for (const sub of ["events", "progress"]) (await F.getDocs(F.collection(db, "users", user.uid, sub))).docs.forEach((d) => refs.push(d.ref));
+  refs.push(F.doc(db, "users", user.uid));
+  for (let k = 0; k < refs.length; k += 400) {
+    const batch = F.writeBatch(db);
+    refs.slice(k, k + 400).forEach((r) => batch.delete(r));
+    await batch.commit();
+  }
   await F.deleteUser(user);
 }
 
@@ -108,5 +113,5 @@ export async function listUsers(max = 300) {
 }
 export async function listEvents(uid, max = 200) {
   const q = F.query(F.collection(db, "users", uid, "events"), F.orderBy("at", "desc"), F.limit(max));
-  return (await F.getDocs(q)).docs.map((d) => { const x = d.data(); return { type: x.type, detail: x.detail || {}, at: x.at ? x.at.toDate() : null }; });
+  return (await F.getDocs(q)).docs.map((d) => { const x = d.data(); return { type: x.type, detail: x.detail || {}, lang: x.lang || "en", at: x.at ? x.at.toDate() : null }; });
 }
