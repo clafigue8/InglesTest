@@ -533,3 +533,5 @@ body:has(#askbar:not([hidden])){padding-bottom:86px}
 .mkessay{font:inherit;color:var(--ink);background:var(--solid);border:1.5px solid var(--line);border-radius:14px;padding:12px;width:100%;box-sizing:border-box;resize:vertical}
 .mkbar{display:grid;grid-template-columns:minmax(120px,1.2fr) 2fr auto;gap:10px;align-items:center}
 @media (max-width:600px){.mkbar{grid-template-columns:1fr auto}.mkbar .progress{grid-column:1/-1;grid-row:2}}
+.seg.mkdur{grid-template-columns:repeat(4,1fr)}
+.seg.mkdur button{text-align:center;font-weight:700;padding:10px 6px}
