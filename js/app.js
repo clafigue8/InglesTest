@@ -911,13 +911,14 @@ function renderHome(){
   var nm=cloudUser&&cloudUser.displayName?cloudUser.displayName.split(" ")[0]:"";
   var hr=now.getHours();$("home-hello").textContent=(hr<12?"Buenos días":hr<20?"Buenas tardes":"Buenas noches")+(nm?", "+nm:"");
   var q=QUOTES[((day%QUOTES.length)+QUOTES.length)%QUOTES.length],qb=$("home-quote");qb.innerHTML="";
-  qb.appendChild(el("p",{cls:"q-en",text:q[0]}));
+  qb.appendChild(el("p",{cls:"q-en",text:"“"+q[0]+"”"}));
   qb.appendChild(el("p",{cls:"q-es",text:q[1]}));
-  var hours=(S.minutes||0)/60;
+  var hours=(S.minutes||0)/60,st=$("home-stats");st.innerHTML="";
+  [["Nivel",S.level||"—"],["Racha",streak()+(streak()===1?" día":" días")],["Horas",hours.toFixed(1)+" h"],["Plan",planPct()+"%"]].forEach(function(r){st.appendChild(el("div",{},[el("span",{cls:"label",text:r[0]}),el("b",{text:r[1]})]));});
   var th=currentTheta(),nx=th!=null?X.hoursToNext(th):null,txt,pct=planPct();
-  if(!nx)txt="Haz el test para saber cuánto te falta.";
+  if(!nx)txt="Haz el test de nivel para saber cuánto te falta para el siguiente nivel.";
   else if(!nx.to)txt="Estás en el nivel más alto. ¡Enhorabuena!";
-  else{var left=Math.max(0,nx.hours-hours);pct=Math.round(100*Math.min(1,hours/Math.max(1,nx.hours)));txt="Meta: "+nx.to+" · faltan unas "+Math.round(left)+" h";}
+  else{var left=Math.max(0,nx.hours-hours);pct=Math.round(100*Math.min(1,hours/Math.max(1,nx.hours)));txt="Siguiente meta: "+nx.to+". Te faltan unas "+Math.round(left)+" h de estudio.";}
   $("home-next").textContent=txt;$("home-bar").style.width=pct+"%";
   var n=dueCount();$("home-practice").textContent=n?"Repasar "+n+(n===1?" error":" errores"):"Practicar";
 }

@@ -1,5 +1,5 @@
-// Decoración: fondo de collage que se puede cambiar (o rosa liso), un conejito que se asoma,
-// corazones para celebrar aciertos y avisos breves.
+// Decoración cute: fondo ilustrado con paralaje, pegatinas que reaccionan al tocarlas,
+// corazones para celebrar aciertos y un botón para cambiar de fondo.
 import { ICONS, STICKERS } from "./icons.js";
 
 export const WALLS = [
@@ -16,8 +16,8 @@ function getWall() { try { const v = localStorage.getItem(KEY); if (WALLS.some((
 function setWall(id) { try { localStorage.setItem(KEY, id); } catch (e) { /* sin almacenamiento */ } }
 
 let scene, art, blur;
+
 function applyWall(id) {
-  if (!scene) return;
   const liso = id === "liso";
   scene.classList.toggle("liso", liso);
   if (!liso) { const src = "assets/fondos/" + id + ".webp"; art.src = src; blur.src = src; }
@@ -74,7 +74,7 @@ export function decorateTabs() {
 }
 
 export function initDecor() {
-  // Fondo: una capa difuminada que llena la pantalla y la imagen nítida encima.
+  // Fondo ilustrado: una capa difuminada que llena la pantalla y la ilustración nítida encima.
   scene = document.createElement("div");
   scene.id = "scene"; scene.setAttribute("aria-hidden", "true");
   blur = new Image(); blur.className = "bg-blur"; blur.alt = ""; blur.decoding = "async";
@@ -83,17 +83,12 @@ export function initDecor() {
   scene.append(blur, art, wash);
   document.body.prepend(scene);
   applyWall(getWall());
-  const logo = document.getElementById("logo-ic");
-  if (logo) logo.innerHTML = STICKERS.bunny;
-  document.querySelectorAll(".tile-ic[data-ic]").forEach((t) => { t.innerHTML = ICONS[t.dataset.ic] || ""; });
 
-  // Un conejito se asoma por la portada.
+  // Pegatinas: un conejito que se asoma por la cabecera, una estrella y un corazón.
   const hero = document.querySelector(".hero");
-  if (hero) hero.append(sticker("bunny", "peek", "Conejito: tócalo"));
-
-  // Botón para cambiar la ilustración de portada
-  const bar = document.getElementById("bar-actions");
-  if (bar) {
+  if (hero) {
+    hero.append(sticker("bunny", "peek", "Conejito: tócalo"), sticker("star", "s-star", "Estrella: tócala"), sticker("heart", "s-heart", "Corazón: tócalo"));
+    // Botón para cambiar el fondo
     const wb = document.createElement("button");
     wb.type = "button"; wb.className = "wallbtn"; wb.innerHTML = ICONS.fondo;
     wb.setAttribute("aria-label", "Cambiar el fondo"); wb.title = "Cambiar el fondo";
@@ -102,7 +97,25 @@ export function initDecor() {
       const next = WALLS[(cur + 1) % WALLS.length];
       setWall(next.id); applyWall(next.id); toast("Fondo: " + next.name); celebrate(wb, 5);
     });
-    bar.append(wb);
+    hero.append(wb);
   }
+  // En pantallas anchas, pegatinas flotando en los márgenes.
+  const side = document.createElement("div"); side.className = "side-stickers";
+  side.append(sticker("cloud", "f1", "Nube: tócala"), sticker("strawberry", "f2", "Fresa: tócala"), sticker("sparkle", "f3", "Destello: tócalo"), sticker("heart", "f4", "Corazón: tócalo"));
+  document.body.append(side);
+
   decorateTabs();
+
+  // Paralaje suave: la ilustración se mueve un poco con el ratón y al desplazarse.
+  if (!reduceMotion()) {
+    let px = 0, py = 0, sy = 0, raf = 0;
+    const draw = () => { raf = 0; art.style.transform = `translate3d(${px}px, ${py - sy}px, 0) scale(1.08)`; };
+    const ask = () => { if (!raf) raf = requestAnimationFrame(draw); };
+    window.addEventListener("pointermove", (e) => {
+      if (e.pointerType !== "mouse") return;
+      px = (e.clientX / innerWidth - 0.5) * -16; py = (e.clientY / innerHeight - 0.5) * -12; ask();
+    }, { passive: true });
+    window.addEventListener("scroll", () => { sy = Math.min(40, scrollY * 0.04); ask(); }, { passive: true });
+    draw();
+  }
 }
