@@ -149,6 +149,39 @@ export function hoursToNext(theta) {
   return { from, to: ORDER[i + 1], hours: Math.round(HOURS_PER_STEP[from] * (1 - frac)) };
 }
 
+/**
+ * Horas que faltan para llegar a un nivel concreto (p. ej. el del examen) desde la habilidad θ.
+ * Suma lo que queda del nivel actual y los niveles completos intermedios. 0 si ya lo tienes.
+ */
+export function hoursToLevel(theta, target) {
+  const t = ORDER.indexOf(target);
+  let i = 0;
+  while (i < CUTS.length - 2 && theta >= CUTS[i + 1]) i++;
+  if (t <= i) return 0;
+  const frac = Math.min(0.95, Math.max(0, (theta - CUTS[i]) / (CUTS[i + 1] - CUTS[i])));
+  let h = HOURS_PER_STEP[ORDER[i]] * (1 - frac);
+  for (let k = i + 1; k < t; k++) h += HOURS_PER_STEP[ORDER[k]];
+  return Math.round(h);
+}
+
+/**
+ * Plan hacia un examen: días y semanas que quedan, horas por semana necesarias y qué ritmo basta.
+ * verdict: "ok" (basta el estándar) · "intensivo" (hace falta el intensivo) · "dificil" (ni con intensivo) · "pasado".
+ */
+export function examPlan({ date, today = new Date(), hoursLeft, unitsLeft }) {
+  const d0 = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const [y, m, d] = date.split("-").map(Number);
+  const days = Math.round((new Date(y, m - 1, d) - d0) / 864e5);
+  if (days < 0) return { days, verdict: "pasado" };
+  const weeks = Math.max(days / 7, 1 / 7);
+  const perWeek = hoursLeft == null ? null : hoursLeft / weeks;
+  const verdict = perWeek == null ? null : perWeek <= MODES.estandar.hoursPerWeek ? "ok" : perWeek <= MODES.intensivo.hoursPerWeek ? "intensivo" : "dificil";
+  // Se dejan las 2 últimas semanas (si hay más de 4) para simulacros y repaso.
+  const studyWeeks = weeks > 4 ? weeks - 2 : weeks;
+  const unitsPerWeek = unitsLeft ? Math.ceil((unitsLeft / studyWeeks) * 10) / 10 : 0;
+  return { days, weeks: Math.floor(weeks), perWeek: perWeek == null ? null : Math.round(perWeek * 10) / 10, verdict, unitsPerWeek, reviewWeeks: weeks > 4 };
+}
+
 /** Semanas necesarias a un ritmo dado, descontando las horas ya registradas. */
 export function weeksNeeded(hoursLeft, mode, loggedHours = 0) {
   const left = Math.max(0, hoursLeft - loggedHours);

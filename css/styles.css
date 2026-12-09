@@ -497,3 +497,18 @@ body:has(#askbar:not([hidden])){padding-bottom:86px}
 .rcard .back{justify-self:start;padding:6px 12px}
 .rcard .rtext{font-size:1.06rem;line-height:1.75;margin:0;padding:14px 16px;border-radius:14px;background:var(--solid);border:1px solid var(--line)}
 .opts.tf{grid-template-columns:repeat(2,minmax(0,160px))}
+
+/* Mi examen */
+.exam{display:grid;gap:12px}
+.examform{display:grid;gap:10px;grid-template-columns:2fr 1fr 1.4fr}
+.examform label{display:grid;gap:4px}
+.examform select,.examform input{font:inherit;color:var(--ink);background:var(--solid);border:1.5px solid var(--line);border-radius:12px;padding:9px 10px;min-width:0}
+@media (max-width:600px){.examform{grid-template-columns:1fr 1fr}.examform label:first-child{grid-column:1/-1}}
+.countdown{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.countdown b{font-family:var(--display,inherit);font-size:2.6rem;line-height:1;color:var(--accent)}
+.examtips{margin:0;padding-left:18px;display:grid;gap:8px}
+.examtips li.good{color:var(--good)}
+.examtips li.warn{color:var(--mark)}
+.examtips li.bad{color:var(--bad)}
+.examtips li .btn{margin-left:8px;padding:5px 12px;vertical-align:middle}
+.examchip{justify-self:start;display:inline-block;margin-top:4px;padding:6px 12px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:.9rem;text-decoration:none}

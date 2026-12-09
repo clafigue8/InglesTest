@@ -106,7 +106,7 @@ function renderStartBanner(){
   ]));
 }
 function renderPlan(){
-  renderStartBanner();renderHours();renderRoutine();
+  renderStartBanner();renderExam();renderHours();renderRoutine();
   var box=$("phases");box.innerHTML="";var sw=startWeek(),weak=(S.test&&S.test.weak)||[];
   PHASES.forEach(function(ph,pi){
     var sec=el("div",{cls:"phase"},[el("div",{cls:"phase-head"},[el("h3",{text:ph.name}),el("span",{cls:"label",text:ph.range+" · "+(modeKey()==="intensivo"?"2 unidades por semana":"1 unidad por semana")})])]);
@@ -494,6 +494,73 @@ function renderPractice(){
   var box=$("practicebox");box.innerHTML="";
   if(cur==="lectura")renderReading(box);else if(cur==="dictado")renderDictation(box);else if(cur==="control")renderWeekly(box);else renderReview(box);
 }
+
+/* ---------- Mi examen: fecha, cuenta atrás y ritmo necesario ---------- */
+var EXAMS={
+  en:[["Cambridge A2 Key","A2"],["Cambridge B1 Preliminary","B1"],["Cambridge B2 First","B2"],["Cambridge C1 Advanced","C1"],["Cambridge C2 Proficiency","C2"],["IELTS (banda 6,5)","B2"],["TOEFL iBT (90 puntos)","B2"],["Otro examen","B2"]],
+  fr:[["DELF A1","A1"],["DELF A2","A2"],["DELF B1","B1"],["DELF B2","B2"],["DALF C1","C1"],["DALF C2","C2"],["TCF","B2"],["Otro examen","B2"]]
+};
+function examList(){return EXAMS[LANG.code==="en"?"en":"fr"];}
+function fmtDay(iso,opts){var a=iso.split("-").map(Number);return new Date(a[0],a[1]-1,a[2]).toLocaleDateString(UI_LOCALE,opts||{day:"numeric",month:"long",year:"numeric"});}
+function phaseLevel(ph){var m=ph.name.match(/\b(A1|A2|B1|B2|C1|C2)\b/);return m?m[1]:null;}
+function unitsLeft(maxLevel){var n=0,sw=startWeek();PHASES.forEach(function(ph,pi){var pl=phaseLevel(ph);if(maxLevel&&pl&&LEVELS.indexOf(pl)>LEVELS.indexOf(maxLevel))return;ph.weeks.forEach(function(w,wi){var u=pi*4+wi+1;if(u<sw)return;var t=unitTasks(w),d=S.plan[weekKey(pi,wi)]||[];if(t.some(function(_,ti){return !d[ti];}))n++;});});return n;}
+function examInfo(){
+  if(!S.exam)return null;var th=currentTheta();
+  var hl=th==null?null:Math.max(0,X.hoursToLevel(th,S.exam.level)-(S.minutes||0)/60);
+  return Object.assign({hoursLeft:hl==null?null:Math.round(hl)},X.examPlan({date:S.exam.date,hoursLeft:hl,unitsLeft:unitsLeft(S.exam.level)}));
+}
+var examEditing=false;
+function renderExam(){
+  var box=$("exampanel");if(!box)return;box.innerHTML="";
+  var p=el("div",{cls:"panel exam"});box.appendChild(p);
+  if(!S.exam||examEditing){
+    var list=examList(),cur=S.exam||{};
+    p.appendChild(el("h3",{text:"Mi examen"}));
+    p.appendChild(el("p",{cls:"note",text:"¿Tienes fecha de examen? Elige cuál y cuándo, y calculamos el ritmo que necesitas para llegar a tiempo."}));
+    var sel=el("select",{"aria-label":"Examen"});list.forEach(function(e,i){var o=el("option",{value:String(i),text:e[0]});if(cur.name===e[0])o.selected=true;sel.appendChild(o);});
+    var lvl=el("select",{"aria-label":"Nivel del examen"});LEVELS.forEach(function(l){lvl.appendChild(el("option",{value:l,text:l}));});
+    lvl.value=cur.level||list[+sel.value][1];
+    sel.addEventListener("change",function(){lvl.value=list[+sel.value][1];});
+    var d=new Date(),min=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+    var date=el("input",{type:"date",min:min,"aria-label":"Fecha del examen"});if(cur.date)date.value=cur.date;
+    var msg=el("p",{cls:"note"});
+    p.appendChild(el("div",{cls:"examform"},[el("label",{},[el("span",{cls:"label",text:"Examen"}),sel]),el("label",{},[el("span",{cls:"label",text:"Nivel"}),lvl]),el("label",{},[el("span",{cls:"label",text:"Fecha"}),date])]));
+    var row=el("div",{cls:"row"},[el("button",{cls:"btn",type:"button",text:"Calcular mi plan",onclick:function(){
+      if(!date.value){msg.textContent="Elige la fecha del examen.";return;}
+      S.exam={name:list[+sel.value][0],level:lvl.value,date:date.value};examEditing=false;save();track("exam_set",{exam:S.exam.name,level:S.exam.level,date:S.exam.date});renderPlan();
+    }})]);
+    if(S.exam)row.appendChild(el("button",{cls:"btn ghost",type:"button",text:"Cancelar",onclick:function(){examEditing=false;renderExam();}}));
+    p.appendChild(row);p.appendChild(msg);return;
+  }
+  var e=S.exam,r=examInfo();
+  p.appendChild(el("span",{cls:"label",text:"Mi examen"}));
+  p.appendChild(el("h3",{text:e.name+" · "+e.level}));
+  if(r.verdict==="pasado"){
+    p.appendChild(el("p",{text:"Tu examen fue el "+fmtDay(e.date)+". Si vuelves a presentarte, pon la nueva fecha."}));
+  }else{
+    p.appendChild(el("div",{cls:"countdown"},[el("b",{text:String(r.days)}),el("span",{text:(r.days===1?"día":"días")+" para el "+fmtDay(e.date)})]));
+    var ul=el("ul",{cls:"examtips"});
+    if(r.hoursLeft==null){
+      ul.appendChild(el("li",{},[document.createTextNode("Haz el test de nivel para calcular cuántas horas te faltan. "),el("a",{href:"#test",text:"Hacer el test"})]));
+    }else if(r.hoursLeft===0){
+      ul.appendChild(el("li",{cls:"good",text:"Según tu nivel estimado, ya tienes el "+e.level+". Dedica el tiempo a simulacros, lecturas y a repasar tus errores."}));
+    }else if(r.verdict==="ok"){
+      ul.appendChild(el("li",{cls:"good",text:"Te faltan unas "+r.hoursLeft+" h: "+fmtNum(r.perWeek)+" h por semana. Con el ritmo estándar (45 min, 5 días por semana) llegas a tiempo."}));
+    }else if(r.verdict==="intensivo"){
+      var li=el("li",{cls:"warn",text:"Te faltan unas "+r.hoursLeft+" h: necesitas "+fmtNum(r.perWeek)+" h por semana, más que el ritmo estándar (3,75 h). "+(modeKey()==="intensivo"?"Tu ritmo intensivo es suficiente: mantenlo.":"Te conviene el ritmo intensivo.")});
+      if(modeKey()!=="intensivo")li.appendChild(el("button",{cls:"btn ghost",type:"button",text:"Cambiar a intensivo",onclick:function(){S.mode="intensivo";save();track("mode",{mode:"intensivo",from:"exam"});renderPlan();renderStats();}}));
+      ul.appendChild(li);
+    }else{
+      ul.appendChild(el("li",{cls:"bad",text:"Te faltan unas "+r.hoursLeft+" h y quedan "+r.days+" días: harían falta "+fmtNum(r.perWeek)+" h por semana, más de lo realista incluso en intensivo (15 h). Puedes buscar una fecha posterior, presentarte a un nivel más bajo o presentarte igualmente para ganar experiencia."}));
+    }
+    var u=unitsLeft(e.level);
+    if(u&&r.unitsPerWeek){ul.appendChild(el("li",{text:"Te quedan "+u+(u===1?" unidad":" unidades")+" del plan: "+(r.unitsPerWeek>=1?"haz "+fmtNum(r.unitsPerWeek)+(r.unitsPerWeek===1?" unidad":" unidades")+" por semana.":"haz una unidad cada "+Math.round(7/r.unitsPerWeek)+" días.")}));}
+    if(r.reviewWeeks){var a=e.date.split("-").map(Number),rv=new Date(a[0],a[1]-1,a[2]-14);ul.appendChild(el("li",{text:"Desde el "+rv.toLocaleDateString(UI_LOCALE,{day:"numeric",month:"long"})+", deja el plan y dedica las 2 últimas semanas a simulacros, lecturas y tu repaso de errores."}));}
+    p.appendChild(ul);
+  }
+  p.appendChild(el("div",{cls:"row"},[el("button",{cls:"btn ghost",type:"button",text:"Cambiar examen o fecha",onclick:function(){examEditing=true;renderExam();}}),el("button",{cls:"btn ghost",type:"button",text:"Quitar",onclick:function(){if(confirm("¿Quitar tu examen?")){S.exam=null;save();renderPlan();}}})]));
+}
+function fmtNum(n){return String(n).replace(".",UI_LOCALE==="en"?".":",");}
 
 /* ---------- Lectura con verdadero/falso ---------- */
 function readingScore(r){S.readings=S.readings||{};return S.readings[r.id];}
@@ -986,6 +1053,8 @@ function renderHome(){
   else{var left=Math.max(0,nx.hours-hours);pct=Math.round(100*Math.min(1,hours/Math.max(1,nx.hours)));txt="Siguiente meta: "+nx.to+". Te faltan unas "+Math.round(left)+" h de estudio.";}
   $("home-next").textContent=txt;$("home-bar").style.width=pct+"%";
   var n=dueCount();$("home-practice").textContent=n?"Repasar "+n+(n===1?" error":" errores"):"Practicar";
+  var ec=$("home-exam"),ei=examInfo();ec.hidden=!(ei&&ei.verdict!=="pasado");
+  if(!ec.hidden)ec.textContent=(ei.days===0?"¡Hoy es tu "+S.exam.name+"! Mucha suerte":"Faltan "+ei.days+(ei.days===1?" día":" días")+" para tu "+S.exam.name)+" →";
   Array.prototype.forEach.call(st.querySelectorAll("b"),function(b){M.countUp(b);});M.fillBar($("home-bar"));
   var qe=qb.querySelector(".q-en");if(qe)M.lightUp(qe);
 }
