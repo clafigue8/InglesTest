@@ -871,13 +871,66 @@ function renderAdmin(){
 }
 
 /* ---------- Routing ---------- */
-var VIEWS=["bienvenida","cuenta","admin","plan","test","practica","gramatica","vocabulario","escritura","conversacion","recursos","ajustes"];
-function route(){var h=(location.hash||"#plan").slice(1);if(VIEWS.indexOf(h)<0)h="plan";
+
+/* ---------- Inicio: progreso y frase del día ---------- */
+var QUOTES=[
+["Small steps every day.","Pasos pequeños, todos los días."],
+["Progress, not perfection.","Avanzar, no ser perfecto."],
+["Every mistake is a lesson.","Cada error es una lección."],
+["You are doing better than you think.","Lo estás haciendo mejor de lo que crees."],
+["Practice makes progress.","La práctica te hace avanzar."],
+["Little by little, a little becomes a lot.","Poco a poco, lo poco se vuelve mucho."],
+["The best time to start was yesterday. The next best time is now.","El mejor momento para empezar fue ayer. El siguiente mejor es ahora."],
+["Don't be afraid to make mistakes.","No tengas miedo de equivocarte."],
+["One more word today, one more door tomorrow.","Una palabra más hoy, una puerta más mañana."],
+["Consistency beats intensity.","La constancia gana a la intensidad."],
+["Your future self will thank you.","Tu yo del futuro te lo agradecerá."],
+["Believe you can and you're halfway there.","Cree que puedes y ya tienes medio camino hecho."],
+["Speak, even if it's not perfect.","Habla, aunque no sea perfecto."],
+["Learning a language is a journey, not a race.","Aprender un idioma es un viaje, no una carrera."],
+["You didn't come this far to only come this far.","No llegaste hasta aquí para quedarte aquí."],
+["Mistakes are proof that you are trying.","Los errores son la prueba de que lo intentas."],
+["Keep going. You've got this.","Sigue adelante. Tú puedes."],
+["A new language is a new life.","Un idioma nuevo es una vida nueva."],
+["Fall in love with the process.","Enamórate del proceso."],
+["Today is a good day to learn something new.","Hoy es un buen día para aprender algo nuevo."],
+["Slow progress is still progress.","Avanzar despacio también es avanzar."],
+["Dream big, start small.","Sueña en grande, empieza en pequeño."],
+["Be proud of how far you've come.","Siéntete orgulloso de lo lejos que has llegado."],
+["The more you practice, the luckier you get.","Cuanto más practicas, más suerte tienes."],
+["Fifteen minutes a day can change everything.","Quince minutos al día pueden cambiarlo todo."],
+["Every expert was once a beginner.","Todo experto fue principiante alguna vez."],
+["Do it for the person you want to become.","Hazlo por la persona que quieres llegar a ser."],
+["Your voice deserves to be heard in every language.","Tu voz merece oírse en todos los idiomas."],
+["Small wins add up.","Las pequeñas victorias suman."],
+["Start where you are. Use what you have.","Empieza donde estás. Usa lo que tienes."]
+];
+function renderHome(){
+  var now=new Date(),day=X.dayNumber();
+  $("home-date").textContent=now.toLocaleDateString("es",{weekday:"long",day:"numeric",month:"long"});
+  var nm=cloudUser&&cloudUser.displayName?cloudUser.displayName.split(" ")[0]:"";
+  var hr=now.getHours();$("home-hello").textContent=(hr<12?"Buenos días":hr<20?"Buenas tardes":"Buenas noches")+(nm?", "+nm:"");
+  var q=QUOTES[((day%QUOTES.length)+QUOTES.length)%QUOTES.length],qb=$("home-quote");qb.innerHTML="";
+  qb.appendChild(el("span",{cls:"label",text:"Frase del día"}));
+  qb.appendChild(el("p",{cls:"q-en",text:"“"+q[0]+"”"}));
+  qb.appendChild(el("p",{cls:"q-es",text:q[1]}));
+  var hours=(S.minutes||0)/60,st=$("home-stats");st.innerHTML="";
+  [["Nivel",S.level||"—"],["Racha",streak()+(streak()===1?" día":" días")],["Horas",hours.toFixed(1)+" h"],["Plan",planPct()+"%"]].forEach(function(r){st.appendChild(el("div",{},[el("span",{cls:"label",text:r[0]}),el("b",{text:r[1]})]));});
+  var th=currentTheta(),nx=th!=null?X.hoursToNext(th):null,txt,pct=planPct();
+  if(!nx)txt="Haz el test de nivel para saber cuánto te falta para el siguiente nivel.";
+  else if(!nx.to)txt="Estás en el nivel más alto. ¡Enhorabuena!";
+  else{var left=Math.max(0,nx.hours-hours);pct=Math.round(100*Math.min(1,hours/Math.max(1,nx.hours)));txt="Siguiente meta: "+nx.to+". Te faltan unas "+Math.round(left)+" h de estudio.";}
+  $("home-next").textContent=txt;$("home-bar").style.width=pct+"%";
+  var n=dueCount();$("home-practice").textContent=n?"Repasar "+n+(n===1?" error":" errores"):"Practicar";
+}
+
+var VIEWS=["inicio","bienvenida","cuenta","admin","plan","test","practica","gramatica","vocabulario","escritura","conversacion","recursos","ajustes"];
+function route(){var h=(location.hash||"#inicio").slice(1);if(VIEWS.indexOf(h)<0)h="inicio";
   if(!S.onboarded&&h!=="test"&&h!=="cuenta"&&h!=="admin")h="bienvenida";
   if(h==="admin"&&!amAdmin)h="plan";
-  if(S.onboarded&&h==="bienvenida")h="plan";
+  if(S.onboarded&&h==="bienvenida")h="inicio";
   document.body.classList.toggle("onboarding",!S.onboarded);
-  if(h==="test")renderTestView();VIEWS.forEach(function(v){$("v-"+v).hidden=v!==h;});Array.prototype.forEach.call($("tabs").children,function(a){if(a.getAttribute("href")==="#"+h)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});if(h==="gramatica"){renderGlist();renderLesson();}if(h==="practica")renderPractice();if(h==="cuenta")renderAccount();if(h==="admin")renderAdmin();if(h==="plan")renderPlan();}
+  if(h==="test")renderTestView();VIEWS.forEach(function(v){$("v-"+v).hidden=v!==h;});Array.prototype.forEach.call($("tabs").children,function(a){if(a.getAttribute("href")==="#"+h)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});if(h==="gramatica"){renderGlist();renderLesson();}if(h==="practica")renderPractice();if(h==="cuenta")renderAccount();if(h==="admin")renderAdmin();if(h==="plan")renderPlan();if(h==="inicio")renderHome();}
 window.addEventListener("hashchange",function(){route();window.scrollTo(0,0);});
 
 /* ---------- Boot ---------- */

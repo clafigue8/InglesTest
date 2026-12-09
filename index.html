@@ -19,7 +19,7 @@
   <div class="top">
     <div>
       <span class="label">16 unidades · Marco Común Europeo (MCER)</span>
-      <h1>Learningall</h1>
+      <h1><a href="#inicio" class="brand" title="Ir al inicio">Learningall</a></h1>
       <p>Del B1 al C1 escribiendo frases de verdad, con dictados, repaso de tus errores y un control semanal que mide si avanzas. Ritmo estándar o intensivo, con las horas reales que lleva cada nivel.</p>
     </div>
     <div class="stats">
@@ -41,6 +41,21 @@
 </div></nav>
 
 <main class="wrap">
+  <section class="view" id="v-inicio" hidden>
+    <div style="display:grid;gap:6px"><span class="label" id="home-date"></span><h2 id="home-hello">Hola</h2></div>
+    <div class="panel quote" id="home-quote"></div>
+    <div class="panel" style="display:grid;gap:14px">
+      <h3>Tu progreso</h3>
+      <div class="scores" id="home-stats"></div>
+      <p class="note" id="home-next"></p>
+      <div class="progress" aria-hidden="true"><i id="home-bar"></i></div>
+    </div>
+    <div class="row" style="gap:10px;flex-wrap:wrap">
+      <a class="btn" href="#plan">Continuar con el plan</a>
+      <a class="btn ghost" href="#practica" id="home-practice">Practicar</a>
+    </div>
+  </section>
+
   <section class="view" id="v-plan" hidden>
     <div id="startbanner"></div>
     <div class="grid" style="display:grid;gap:10px">
