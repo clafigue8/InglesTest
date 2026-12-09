@@ -213,6 +213,15 @@
     </div>
   </section>
 </main>
+<form class="askbar" id="askbar" hidden autocomplete="off">
+  <span class="ask-ico" aria-hidden="true">✦</span>
+  <input id="askq" type="text" placeholder="Pregúntale al tutor: «¿cuándo uso since y for?»" aria-label="Pregúntale al tutor" spellcheck="false">
+  <button class="btn" type="submit">Preguntar</button>
+</form>
+<div class="askpop panel" id="askpop" hidden role="dialog" aria-label="Respuesta del tutor">
+  <div class="row" style="justify-content:space-between"><span class="label">Tu tutor</span><button class="btn ghost" type="button" id="askclose" aria-label="Cerrar">✕</button></div>
+  <div id="askbody"></div>
+</div>
 <footer class="wrap" style="padding-block:24px 40px;color:var(--muted);font-size:.85rem;border-top:1px solid var(--line)">Learningall · Método de estudio de idiomas por niveles del MCER. Las horas por nivel son estimaciones orientativas.</footer>
 <script type="module" src="js/app.js"></script>
 </body>

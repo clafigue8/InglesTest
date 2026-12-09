@@ -2,8 +2,10 @@ import * as X from "./practice.js";
 import * as P from "./placement.js";
 import { ask, getKey, setKey, errorText, MODEL } from "./claude.js";
 import * as cloud from "./cloud.js";
-import { initDecor, celebrate, decorateTabs } from "./decor.js";
-import { ICONS } from "./icons.js";
+import { initDecor, celebrate as burst, decorateTabs } from "./decor.js";
+import { ICONS, STICKERS } from "./icons.js";
+import * as M from "./motion.js";
+function celebrate(t,n){burst(t,n);if(t&&t.getBoundingClientRect)M.flyToXP(t,STICKERS.star);}
 
 // Idioma del curso: ?lang=fr en la dirección o el último elegido (por defecto, "+LANG.lower+").
 var LANGS=[{code:"en",name:"Inglés"},{code:"fr",name:"Francés"},{code:"fe",name:"French (in English)",ui:"en"}];
@@ -123,7 +125,7 @@ function renderPlan(){
       var ul=el("ul");
       tasks.forEach(function(t,ti){
         var cb=el("input",{type:"checkbox",id:"t"+key+"-"+ti});cb.checked=!!done[ti];
-        cb.addEventListener("change",function(){var arr=S.plan[key]||[];arr[ti]=cb.checked;S.plan[key]=arr;if(cb.checked)addXP(15);save();track("task",{unit:n,task:t.slice(0,80),done:cb.checked});renderPlan();renderStats();});
+        cb.addEventListener("change",function(){var arr=S.plan[key]||[];arr[ti]=cb.checked;S.plan[key]=arr;if(cb.checked){addXP(15);celebrate(cb.closest("label")||cb,5);}save();track("task",{unit:n,task:t.slice(0,80),done:cb.checked});renderPlan();renderStats();});
         ul.appendChild(el("li",{cls:(done[ti]?"done":"")+(ti>=w.tasks.length?" extra":"")},[el("label",{for:"t"+key+"-"+ti},[cb,el("span",{text:t})])]));
       });
       ul.appendChild(el("li",{},[el("a",{href:"#gramatica",text:"Abrir el tema de gramática →",onclick:function(){S.gsel=w.g;save();}})]));
@@ -926,6 +928,8 @@ function renderHome(){
   else{var left=Math.max(0,nx.hours-hours);pct=Math.round(100*Math.min(1,hours/Math.max(1,nx.hours)));txt="Siguiente meta: "+nx.to+". Te faltan unas "+Math.round(left)+" h de estudio.";}
   $("home-next").textContent=txt;$("home-bar").style.width=pct+"%";
   var n=dueCount();$("home-practice").textContent=n?"Repasar "+n+(n===1?" error":" errores"):"Practicar";
+  Array.prototype.forEach.call(st.querySelectorAll("b"),function(b){M.countUp(b);});M.fillBar($("home-bar"));
+  var qe=qb.querySelector(".q-en");if(qe)M.lightUp(qe);
 }
 
 var VIEWS=["inicio","bienvenida","cuenta","admin","plan","test","practica","gramatica","vocabulario","escritura","conversacion","recursos","ajustes"];
@@ -937,6 +941,38 @@ function route(){var h=(location.hash||"#inicio").slice(1);if(VIEWS.indexOf(h)<0
   if(h==="test")renderTestView();VIEWS.forEach(function(v){$("v-"+v).hidden=v!==h;});Array.prototype.forEach.call($("tabs").children,function(a){if(a.getAttribute("href")==="#"+h)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});if(h==="gramatica"){renderGlist();renderLesson();}if(h==="practica")renderPractice();if(h==="cuenta")renderAccount();if(h==="admin")renderAdmin();if(h==="plan")renderPlan();if(h==="inicio")renderHome();}
 window.addEventListener("hashchange",function(){route();window.scrollTo(0,0);});
 
+
+/* ---------- Interacciones: bienvenida que se enciende y tarjeta de ejemplo ---------- */
+function initMotion(){
+  document.querySelectorAll(".welcome .intro, .welcome .facts li span").forEach(function(n){M.lightUp(n);});
+  var f=document.querySelector(".welcome .facts"),v=V&&V[0];
+  if(f&&v&&!document.querySelector(".flipdemo")){
+    var demo=el("div",{cls:"demo-wrap"},[el("span",{cls:"label",text:"Pruébalo: así son las tarjetas"}),M.flipCard(v[1],v[2]+" · "+v[3],"Toca la tarjeta para darle la vuelta","Voltear la tarjeta")]);
+    f.after(demo);
+  }
+}
+
+/* ---------- Barra flotante: pregúntale al tutor ---------- */
+var askCtl=null;
+function initAskBar(){
+  var form=$("askbar"),inp=$("askq"),pop=$("askpop");if(!form)return;
+  inp.placeholder=innerWidth<600?"Pregúntale una duda al tutor…":"Pregúntale al tutor: "+(LANG.code==="en"?"«¿cuándo uso since y for?»":"«¿cuándo uso passé composé o imparfait?»");
+  function syncVis(){var h=(location.hash||"#inicio").slice(1);form.hidden=!S.onboarded||h==="conversacion";if(form.hidden)pop.hidden=true;}
+  window.addEventListener("hashchange",syncVis);syncVis();
+  $("askclose").addEventListener("click",function(){pop.hidden=true;if(askCtl)askCtl.abort();});
+  form.addEventListener("submit",function(e){
+    e.preventDefault();var q=inp.value.trim();if(!q)return;
+    var body=$("askbody");body.innerHTML="";pop.hidden=false;
+    body.appendChild(el("p",{cls:"ask-q",text:q}));
+    if(!getKey()){body.appendChild(el("p",{cls:"note"},[document.createTextNode("Para preguntarle al tutor, añade tu clave de API en "),el("a",{href:"#ajustes",text:"Ajustes",onclick:function(){pop.hidden=true;}}),document.createTextNode(".")]));return;}
+    var ans=el("p",{cls:"ask-a",text:"Pensando…"});body.appendChild(ans);inp.value="";
+    if(askCtl)askCtl.abort();askCtl=new AbortController();track("ask_tutor",{chars:q.length});
+    ask({system:"Eres un profesor de "+LANG.lower+" paciente y claro. Tu estudiante es "+(LANG.learner||"hispanohablante")+" con nivel estimado "+(S.level||"B1")+". Responde siempre en "+(LANG.explainIn||"español")+", de forma breve (máximo 120 palabras), con 1 o 2 ejemplos en "+LANG.lower+" si ayudan. Si la pregunta no tiene que ver con aprender "+LANG.lower+", redirígela con amabilidad.",
+      messages:[{role:"user",content:q}],signal:askCtl.signal,onText:function(t){ans.textContent=t;}})
+      .then(function(t){ans.textContent=t;logMin(1);})
+      .catch(function(e){if(e&&e.code==="cancelled")return;ans.textContent=errorText(e&&e.code);});
+  });
+}
 
 /* ---------- Idioma: textos de la página y selector ---------- */
 function langUI(){
@@ -970,6 +1006,7 @@ $("composer").addEventListener("submit",send);
 
 langUI();
 initDecor();
+initMotion();initAskBar();
 foldStatic();
 $("welcome-start").addEventListener("click",startTest);
 $("welcome-skip").addEventListener("click",function(){chooseStart(1);});
