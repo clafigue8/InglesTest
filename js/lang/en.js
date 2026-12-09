@@ -356,4 +356,8 @@ export const LANG={
  writeTool:["Write & Improve","https://writeandimprove.com/"]
 };
 
-export { READINGS } from "./read-en.js";
+import { READINGS as READINGS_1 } from "./read-en.js";
+import { READINGS_2 } from "./read-en-2.js";
+import { READINGS_3 } from "./read-en-3.js";
+import { READINGS_4 } from "./read-en-4.js";
+export const READINGS=READINGS_1.concat(READINGS_2,READINGS_3,READINGS_4);

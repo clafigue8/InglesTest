@@ -712,8 +712,15 @@ function renderReading(box){
   if(!r){
     var sug=suggestedReading();
     box.appendChild(el("p",{cls:"note",text:"Lee el texto (o escúchalo) y responde verdadero o falso. Empieza por tu nivel y sube cuando aciertes 4/4."}));
+    // Filtro por nivel: empieza en el nivel de la lectura recomendada.
+    var lvls=LV_ORDER.filter(function(l){return READINGS.some(function(x){return x.lvl===l;});});
+    var cur=S.rlvl||(sug?sug.lvl:"Todas");if(cur!=="Todas"&&lvls.indexOf(cur)<0)cur="Todas";
+    var seg=el("div",{cls:"filters rlvls",role:"group","aria-label":"Nivel de las lecturas"});
+    ["Todas"].concat(lvls).forEach(function(l){var n=l==="Todas"?READINGS.length:READINGS.filter(function(x){return x.lvl===l;}).length;
+      seg.appendChild(el("button",{type:"button","aria-pressed":String(cur===l),onclick:function(){S.rlvl=l;save();renderPractice();}},[el("span",{text:l}),el("span",{text:" ("+n+")"})]));});
+    box.appendChild(seg);
     var list=el("div",{cls:"rlist"});
-    READINGS.forEach(function(x){
+    READINGS.filter(function(x){return cur==="Todas"||x.lvl===cur;}).slice().sort(function(a,b){return LV_ORDER.indexOf(a.lvl)-LV_ORDER.indexOf(b.lvl);}).forEach(function(x){
       var sc=readingScore(x),words=x.text.split(/\s+/).length;
       list.appendChild(el("button",{cls:"gcard",type:"button",onclick:function(){S.rsel=x.id;save();renderPractice();}},[
         el("span",{},[el("span",{cls:"chip"+(x.lvl==="B2"||x.lvl==="C1"?" b2":""),text:x.lvl})].concat(sug&&sug.id===x.id?[el("span",{cls:"chip sug",text:"Para ti"})]:[])),
