@@ -68,7 +68,7 @@ function speak(text,rate){
 function weekKey(p,w){return p+"-"+w;}
 function keyOfWeek(n){return Math.floor((n-1)/4)+"-"+((n-1)%4);}
 function weekInfo(n){return PHASES[Math.floor((n-1)/4)].weeks[(n-1)%4];}
-function weekOfTopic(g){var r=null;PHASES.forEach(function(ph,pi){ph.weeks.forEach(function(w,wi){if(w.g===g)r=pi*4+wi+1;});});return r;}
+function weekOfTopic(g){var r=null;PHASES.forEach(function(ph,pi){ph.weeks.forEach(function(w,wi){if(r==null&&(w.g===g||(w.x||[]).indexOf(g)>=0))r=pi*4+wi+1;});});return r;}
 function startWeek(){return S.startWeek||1;}
 var INT_EXTRA=["Repaso de errores todos los días (pestaña Práctica)","Dictado: 15 min al día","Escribe 10 frases propias con la estructura de la unidad","Listening o lectura fuera del sitio: 1 h al día (regístrala en el plan)"];
 var ROUTINES={
@@ -144,6 +144,7 @@ function renderPlan(){
         ul.appendChild(el("li",{cls:(done[ti]?"done":"")+(ti>=w.tasks.length?" extra":"")},[el("label",{for:"t"+key+"-"+ti},[cb,el("span",{text:t})])]));
       });
       ul.appendChild(el("li",{},[el("a",{href:"#gramatica",text:"Abrir el tema de gramática →",onclick:function(){S.gsel=w.g;save();}})]));
+      (w.x||[]).forEach(function(xg){if(!G[xg])return;var sc=S.grammar[xg];ul.appendChild(el("li",{cls:"xtopic"},[el("a",{href:"#gramatica",text:"Tema extra: "+G[xg].t+(sc!=null?" ("+sc+"/4)":"")+" →",onclick:function(){S.gsel=xg;save();}})]));});
       d.appendChild(ul);sec.appendChild(d);
     });
     box.appendChild(sec);

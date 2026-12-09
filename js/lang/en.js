@@ -1,6 +1,8 @@
 // Contenido del curso: edita aquí temas, preguntas, tarjetas y situaciones.
 // La parte A1–A2 está en en-basic.js y se combina abajo con la B1–C1 de este archivo.
 import { PHASES_AB, G_AB, TR_AB, V2_AB, SCENES_AB, PROMPTS_AB } from "./en-basic.js";
+import { G_A, TR_A } from "./en-grammar-a.js";
+import { G_B, TR_B } from "./en-grammar-b.js";
 import { VOCAB_A1 } from "./vocab-en-a1.js";
 import { VOCAB_A2 } from "./vocab-en-a2.js";
 import { VOCAB_B1 } from "./vocab-en-b1.js";
@@ -302,9 +304,13 @@ const V2_BC=[
 // Configuración del idioma: textos de la interfaz, voz, tutor y recursos.
 // Las fases A1–A2 van al principio del plan. Los temas y tarjetas nuevos van al final de sus listas
 // para no cambiar los índices con los que se guarda el progreso.
-export const PHASES=PHASES_AB.concat(PHASES_BC);
-export const G=G_BC.concat(G_AB);
-export const TR=TR_BC.concat(TR_AB);
+// Temas: 0–15 B1–C1 originales, 16–23 A1–A2 base, 24–39 A1–A2 extra, 40–57 B1–C1 extra.
+export const G=G_BC.concat(G_AB,G_A,G_B);
+export const TR=TR_BC.concat(TR_AB,TR_A,TR_B);
+// Temas extra de cada unidad (x), además de su tema principal (g). Clave: número de unidad.
+const UNIT_EXTRA={1:[27,30],2:[29,24],3:[28,26],4:[31,25],5:[32,37],6:[33,34],7:[36,35],8:[38,39],
+  9:[40],10:[41],11:[43],12:[42],14:[44],17:[45,47],18:[49],19:[48,50],20:[46,51],21:[57],22:[54,56],23:[52],24:[53,55]};
+export const PHASES=PHASES_AB.concat(PHASES_BC).map((ph,pi)=>({...ph,weeks:ph.weeks.map((w,wi)=>({...w,x:UNIT_EXTRA[pi*4+wi+1]||[]}))}));
 // Vocabulario por niveles (A1–B2): [categoría, palabra, significado, ejemplo, tema].
 // Se quitan las palabras que ya están en V o V2 para no repetir tarjetas.
 const VOCAB_LEVELS=(function(){
@@ -321,7 +327,7 @@ export const LANG={
  code:"en",name:"Inglés",lower:"inglés",speech:"en-US",recog:"en-US",
  header:"Del A1 al C1 escribiendo frases de verdad, con dictados, repaso de tus errores y un control semanal que mide si avanzas. Ritmo estándar o intensivo, con las horas reales que lleva cada nivel.",
  grammarTitle:"Gramática A1–C1",
- grammarIntro:"24 temas con explicación en español, ejemplos, el error típico de hispanohablantes, ejercicios y frases para escribir tú.",
+ grammarIntro:"58 temas con explicación en español, ejemplos, el error típico de hispanohablantes, ejercicios y frases para escribir tú.",
  exam:"Cambridge English",examShort:"Cambridge",words:"words",
  essayPlaceholder:"Start writing here...",chatPlaceholder:"Write in English...",
  vocabLevel:"B1",startUnit:{"A1":1,"A1+":3,"A2":5,"A2+":7,"B1":11,"B1+":13,"B2":17,"B2+":19,"C1":21,"C1+":23,"C2":24},planV:2,

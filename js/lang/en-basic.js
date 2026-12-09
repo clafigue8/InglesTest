@@ -62,7 +62,7 @@ const TR_RAW=[
 
 // Acepta «There is» y «There's», «It is» e «It's», etc. (el corrector no desarrolla 's porque es ambiguo).
 const IS_RE=/\b(there|it|she|he|that|what|who|where)( is|'s)\b/i;
-function withIs(answers){
+export function withIs(answers){
   const out=[];
   for(const a of answers){out.push(a);const m=a.match(IS_RE);if(m)out.push(a.replace(IS_RE,(x,w,v)=>w+(v===" is"?"'s":" is")));}
   return out.filter((x,i)=>out.indexOf(x)===i);
