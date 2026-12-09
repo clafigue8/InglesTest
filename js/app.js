@@ -14,14 +14,13 @@ function save(){S.updatedAt=Date.now();try{localStorage.setItem(LS,JSON.stringif
 function $(id){return document.getElementById(id);}
 function el(tag,attrs,kids){var n=document.createElement(tag);if(attrs)for(var a in attrs){if(a==="text")n.textContent=attrs[a];else if(a==="cls")n.className=attrs[a];else if(a.slice(0,2)==="on")n.addEventListener(a.slice(2),attrs[a]);else n.setAttribute(a,attrs[a]);}(kids||[]).forEach(function(c){if(c!=null)n.appendChild(typeof c==="string"?document.createTextNode(c):c);});return n;}
 /* ---------- Textos largos plegados tras un icono de librito con lápiz ---------- */
-var BOOK_ICON=ICONS.book;
 var foldSeq=0;
 function foldAfter(anchor,target,label){
   if(!anchor||!target||!anchor.parentNode)return;
   var id=target.id||("fold-"+(++foldSeq));target.id=id;
   target.classList.add("more-body");target.hidden=true;
   var b=el("button",{cls:"more-btn",type:"button","aria-expanded":"false","aria-controls":id,"aria-label":label||"Leer explicación",title:label||"Leer explicación"});
-  b.innerHTML=BOOK_ICON;
+  b.innerHTML=ICONS.book;
   b.addEventListener("click",function(){var open=b.getAttribute("aria-expanded")!=="true";b.setAttribute("aria-expanded",String(open));target.hidden=!open;});
   var row=el("div",{cls:"headrow"});anchor.parentNode.insertBefore(row,anchor);row.appendChild(anchor);row.appendChild(b);
 }

@@ -1,4 +1,4 @@
-// Iconos cute dibujados a mano: trazo redondeado del color del texto y rellenos pastel.
+// Iconos y pegatinas de Learningall.
 const S = 'stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"';
 const PINK = "#ffb3cf", LILAC = "#d9ccff", MINT = "#c4eedb", SKY = "#c6e9ff", BUTTER = "#fff0a6", ROSE = "#ff7aa8";
 
@@ -13,21 +13,62 @@ const heart = (x, y, s = 1, fill = ROSE) =>
   `<path d="M${x} ${y + 2.6 * s}c-${2.6 * s}-${1.7 * s}-${3.4 * s}-${3 * s}-${3.4 * s}-${4.2 * s}a${1.7 * s} ${1.7 * s} 0 0 1 ${3.4 * s} ${-0.6 * s}a${1.7 * s} ${1.7 * s} 0 0 1 ${3.4 * s} ${0.6 * s}c0 ${1.2 * s}-${0.8 * s} ${2.5 * s}-${3.4 * s} ${4.2 * s}z" fill="${fill}" stroke="currentColor" stroke-width="${1.1 * s}" stroke-linejoin="round"/>`;
 const svg = (body) => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${body}</svg>`;
 
-export const ICONS = {
-  plan: svg(`<rect x="3.5" y="5" width="17" height="15.5" rx="3.5" fill="${PINK}" ${S}/><path d="M3.5 9.5h17" ${S}/><path d="M8 3v4M16 3v4" ${S}/>${face(12, 14.6)}`),
-  test: svg(`<path d="M12 2.8l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.1 6.4 20l1.1-6.2L3 9.4l6.2-.9z" fill="${BUTTER}" ${S}/>${face(12, 12.6, 0.75)}`),
-  practica: svg(`<path d="M4.2 19.8l1.1-4.5L15.6 5a2.2 2.2 0 0 1 3.1 0l.3.3a2.2 2.2 0 0 1 0 3.1L8.7 18.7z" fill="${MINT}" ${S}/><path d="M14 6.6l3.4 3.4" ${S}/><path d="M5.3 15.3l3.4 3.4" ${S}/>${heart(6.5, 4.2, 0.7)}`),
-  gramatica: svg(`<path d="M12 6.8C9.3 5 6.3 4.8 3 6v12.6c3.3-1.2 6.3-1 9 .8z" fill="${LILAC}" ${S}/><path d="M12 6.8c2.7-1.8 5.7-2 9-.8v12.6c-3.3-1.2-6.3-1-9 .8z" fill="${PINK}" ${S}/>${heart(16.5, 10, 0.75)}`),
-  vocabulario: svg(`<rect x="7" y="3" width="13" height="10" rx="2.5" fill="${SKY}" ${S} transform="rotate(8 13.5 8)"/><rect x="3.5" y="8" width="14" height="12" rx="2.8" fill="${BUTTER}" ${S}/>${face(10.5, 13.6, 0.85)}`),
-  escritura: svg(`<rect x="3" y="6" width="18" height="13.5" rx="3" fill="${PINK}" ${S}/><path d="M3.8 7.3l8.2 6.3 8.2-6.3" fill="none" ${S}/>${heart(12, 14.6, 0.75)}`),
-  conversacion: svg(`<path d="M4 7a3.4 3.4 0 0 1 3.4-3.4h9.2A3.4 3.4 0 0 1 20 7v6.4a3.4 3.4 0 0 1-3.4 3.4h-5.4l-4.6 3.6v-3.6h-.2A3.4 3.4 0 0 1 4 13.4z" fill="${MINT}" ${S}/>${face(12, 9.8)}`),
-  recursos: svg(`<path d="M4.6 14.5V12a7.4 7.4 0 0 1 14.8 0v2.5" fill="none" ${S}/><rect x="2.8" y="13" width="4.6" height="7" rx="2.2" fill="${LILAC}" ${S}/><rect x="16.6" y="13" width="4.6" height="7" rx="2.2" fill="${LILAC}" ${S}/>${heart(12, 14, 0.75)}`),
-  ajustes: svg(`<circle cx="12" cy="12" r="8.1" fill="none" stroke="currentColor" stroke-width="2.6" stroke-dasharray="2.6 3.7"/><circle cx="12" cy="12" r="6.6" fill="${BUTTER}" ${S}/>${face(12, 11.6, 0.8)}`),
-  cuenta: svg(`<ellipse cx="8.6" cy="6.6" rx="2.2" ry="4.6" fill="#fff" ${S}/><ellipse cx="15.4" cy="6.6" rx="2.2" ry="4.6" fill="#fff" ${S}/><ellipse cx="8.6" cy="6.9" rx=".9" ry="2.7" fill="${PINK}"/><ellipse cx="15.4" cy="6.9" rx=".9" ry="2.7" fill="${PINK}"/><circle cx="12" cy="14.6" r="6.8" fill="#fff" ${S}/>${face(12, 14.6)}`),
-  admin: svg(`<path d="M3.6 18.5L2.8 8.2l5 3.8L12 5.5l4.2 6.5 5-3.8-.8 10.3z" fill="${BUTTER}" ${S}/><circle cx="12" cy="14.6" r="1.3" fill="${ROSE}"/><circle cx="7.4" cy="15.2" r="1" fill="${LILAC}"/><circle cx="16.6" cy="15.2" r="1" fill="${MINT}"/>`),
-  fondo: svg(`<rect x="3" y="4.5" width="18" height="15" rx="3.2" fill="${SKY}" ${S}/><circle cx="16.4" cy="9" r="1.9" fill="${BUTTER}" ${S}/><path d="M3.4 17l5-5.2 4 4 2.4-2.4 5.8 5.4" fill="${MINT}" ${S}/>`),
-  book: svg(`<path d="M2.5 6.2c2.6-1.3 5.6-1.3 8.5.4v12.6c-2.9-1.7-5.9-1.7-8.5-.4z" fill="${PINK}" ${S}/><path d="M11 6.6c1-.6 2-.9 3-1.1" ${S}/><path d="M19.5 12.3v6.5c-2.9-1.3-5.8-1.3-8.5.4" fill="${LILAC}" ${S}/><path d="M20.3 2.6l1.6 1.6-6.4 6.4-2.3.7.7-2.3z" fill="${BUTTER}" ${S}/>`),
+// Iconos 3D de cristal: baldosa translúcida con brillo y un dibujo con volumen, cada sección en su color pastel.
+function mix(hex, to, t) {
+  const n = parseInt(hex.slice(1), 16), a = [n >> 16, (n >> 8) & 255, n & 255];
+  return "#" + a.map((c) => Math.round(c + (to - c) * t).toString(16).padStart(2, "0")).join("");
+}
+function glass(id, hue, shapes, details = "") {
+  id = glassId(id);
+  const lt = mix(hue, 255, 0.55), dk = mix(hue, 0, 0.28), tint = mix(hue, 255, 0.82);
+  return `<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><defs>` +
+    `<linearGradient id="${id}t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="${tint}" stop-opacity=".9"/></linearGradient>` +
+    `<linearGradient id="${id}b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="${lt}"/><stop offset="1" stop-color="${hue}"/></linearGradient>` +
+    `<linearGradient id="${id}f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${lt}"/><stop offset=".55" stop-color="${hue}"/><stop offset="1" stop-color="${dk}"/></linearGradient></defs>` +
+    `<rect x="2.5" y="3.5" width="43" height="43" rx="12" fill="${hue}" opacity=".22"/>` +
+    `<rect x="2.5" y="2" width="43" height="43" rx="12" fill="url(#${id}t)" stroke="url(#${id}b)" stroke-width="1.6"/>` +
+    `<path d="M9 7.5h30a5 5 0 0 1 5 5v1.5C30 11 18 11 4 14v-1.5a5 5 0 0 1 5-5z" fill="#fff" opacity=".7"/>` +
+    `<g fill="${dk}" opacity=".3" transform="translate(0 1.8)">${shapes}</g>` +
+    `<g fill="url(#${id}f)">${shapes}</g>` +
+    `<g fill="#fff" opacity=".55">${details}</g></svg>`;
+}
+const W = (d, w = 2.4) => `<path d="${d}" fill="none" stroke="#fff" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const C = { pink: "#ff7eb6", gold: "#ffbe3d", mint: "#33c98f", lilac: "#a27cf2", sky: "#4aa8ff", peach: "#ff9466", aqua: "#2fc0d2", orchid: "#de6ad3", peri: "#7d88ff" };
+const HEART = "M24 33c-6-3.8-8.2-7-8.2-9.6a4 4 0 0 1 8.2-1.6 4 4 0 0 1 8.2 1.6c0 2.6-2.2 5.8-8.2 9.6z";
+const GEAR = (() => { let d = ""; for (let k = 0; k < 8; k++) d += `<rect x="21.2" y="9.5" width="5.6" height="8" rx="2" transform="rotate(${k * 45} 24 24.5)"/>`; return d + `<circle cx="24" cy="24.5" r="10.5"/>`; })();
+
+const SPECS = {
+  plan: () => glass("ipl", C.pink, `<rect x="11" y="13" width="26" height="25" rx="6"/><rect x="16" y="9.5" width="3.6" height="8" rx="1.8"/><rect x="28.4" y="9.5" width="3.6" height="8" rx="1.8"/>`,
+    `<path d="M24 34c-4.2-2.6-5.6-4.8-5.6-6.6a2.8 2.8 0 0 1 5.6-1.1 2.8 2.8 0 0 1 5.6 1.1c0 1.8-1.4 4-5.6 6.6z"/><rect x="14" y="19" width="20" height="2.2" rx="1.1"/>`),
+  test: () => glass("its", C.gold, `<path d="M24 8.5l4.6 9.4 10.3 1.5-7.5 7.3 1.8 10.3L24 32.2l-9.2 4.8 1.8-10.3-7.5-7.3 10.3-1.5z" stroke-linejoin="round"/>`,
+    `<ellipse cx="21" cy="17.5" rx="2.6" ry="1.6" transform="rotate(-35 21 17.5)"/>`),
+  practica: () => glass("ipr", C.mint, `<path d="M12.5 35.5l2-8.3L31 10.7a3.6 3.6 0 0 1 5.1 0l.7.7a3.6 3.6 0 0 1 0 5.1L20.3 33z"/><path d="M11 38.5l1.5-5.6 4.1 4.1z"/>`,
+    `<path d="M29 14.5l3.2-3.2a1.6 1.6 0 0 1 2.2 2.2l-3.2 3.2z"/>`),
+  gramatica: () => glass("igr", C.lilac, `<path d="M23 14.5C19 11.6 14.2 11 9 12.8v22.5c5.2-1.8 10-1.2 14 1.7z"/><path d="M25 14.5c4-2.9 8.8-3.5 14-1.7v22.5c-5.2-1.8-10-1.2-14 1.7z"/>`,
+    W("M13 19c2.6-.7 4.8-.5 6.6.4M13 24c2.6-.7 4.8-.5 6.6.4M29 19.4c1.8-.9 4-1.1 6.6-.4", 1.8)),
+  vocabulario: () => glass("ivo", C.sky, `<rect x="17" y="9" width="21" height="16" rx="4" transform="rotate(10 27.5 17)"/><rect x="10" y="17" width="23" height="21" rx="5"/>`,
+    `<rect x="14" y="22" width="9" height="2.4" rx="1.2"/><rect x="14" y="27.5" width="14" height="2.4" rx="1.2"/>`),
+  escritura: () => glass("ies", C.peach, `<rect x="9" y="13" width="30" height="23" rx="6"/>`,
+    W("M11.5 16.5l12.5 9.5 12.5-9.5", 2.4)),
+  conversacion: () => glass("ico", C.aqua, `<path d="M15 11h18a7 7 0 0 1 7 7v7.5a7 7 0 0 1-7 7h-8.2L17 38.5v-6h-2a7 7 0 0 1-7-7V18a7 7 0 0 1 7-7z"/>`,
+    `<circle cx="17.5" cy="22" r="2.2"/><circle cx="24" cy="22" r="2.2"/><circle cx="30.5" cy="22" r="2.2"/>`),
+  recursos: () => glass("ire", C.orchid, `<path d="M10 28v-4a14 14 0 0 1 28 0v4h-3.4v-4a10.6 10.6 0 0 0-21.2 0v4z"/><rect x="8" y="25" width="9" height="13" rx="4"/><rect x="31" y="25" width="9" height="13" rx="4"/>`,
+    `<rect x="10.5" y="27.5" width="2.2" height="6" rx="1.1"/><rect x="33.5" y="27.5" width="2.2" height="6" rx="1.1"/>`),
+  ajustes: () => glass("iaj", C.peri, GEAR, `<circle cx="24" cy="24.5" r="4.2"/>`),
+  cuenta: () => glass("icu", C.pink, `<ellipse cx="18.5" cy="15" rx="3.6" ry="7.5"/><ellipse cx="29.5" cy="15" rx="3.6" ry="7.5"/><circle cx="24" cy="28" r="10.5"/>`,
+    `<circle cx="20" cy="27" r="1.5"/><circle cx="28" cy="27" r="1.5"/><ellipse cx="18.5" cy="15.5" rx="1.3" ry="4"/><ellipse cx="29.5" cy="15.5" rx="1.3" ry="4"/>`),
+  admin: () => glass("iad", C.gold, `<path d="M10 34L8.5 16.5l8.3 6.5L24 12l7.2 11 8.3-6.5L38 34z" stroke-linejoin="round"/><rect x="10" y="34.5" width="28" height="4" rx="2"/>`,
+    `<circle cx="24" cy="27.5" r="2.2"/><circle cx="16" cy="28.5" r="1.5"/><circle cx="32" cy="28.5" r="1.5"/>`),
+  fondo: () => glass("ifo", C.sky, `<rect x="9" y="11" width="30" height="26" rx="6"/>`,
+    `<circle cx="31" cy="18.5" r="3"/><path d="M11 33l8-8.5 6 6 4-4 8 7.5V35H11z"/>`),
+  book: () => glass("ibk", C.lilac, `<path d="M23 14.5C19 11.6 14.2 11 9 12.8v22.5c5.2-1.8 10-1.2 14 1.7z"/><path d="M25 14.5c4-2.9 8.8-3.5 14-1.7v22.5c-5.2-1.8-10-1.2-14 1.7z"/>`,
+    `<path d="M${"24 31.5c-3.4-2.1-4.6-3.9-4.6-5.4a2.3 2.3 0 0 1 4.6-.9 2.3 2.3 0 0 1 4.6.9c0 1.5-1.2 3.3-4.6 5.4z"}" transform="translate(7 -6) scale(.8)"/>`),
 };
+// Cada lectura crea un SVG con ids únicos: si una copia está oculta, las demás no pierden el degradado.
+let seq = 0;
+export const ICONS = {};
+for (const k of Object.keys(SPECS)) Object.defineProperty(ICONS, k, { enumerable: true, get: () => SPECS[k]() });
+function glassId(id) { return id + (++seq).toString(36); }
 
 // Pegatinas decorativas (más grandes, sin trazo de texto)
 export const STICKERS = {

@@ -367,8 +367,8 @@ body.onboarding header{padding-block:44px 6px}
 .peek{width:64px;height:64px;top:-46px;right:72px}
 .s-star{width:32px;height:32px;top:-16px;left:-10px;--r:10deg}
 .s-heart{width:28px;height:28px;bottom:-12px;right:-8px;--r:-8deg}
-.wallbtn{position:absolute;top:12px;right:12px;width:42px;height:42px;border-radius:15px;border:1.5px solid var(--line);background:var(--solid);color:var(--ic-ink);display:grid;place-items:center;padding:0;box-shadow:var(--shadow)}
-.wallbtn svg{width:26px;height:26px}
+.wallbtn{position:absolute;top:10px;right:10px;width:46px;height:46px;border:0;background:none;display:grid;place-items:center;padding:0}
+.wallbtn svg{width:46px;height:46px}
 .side-stickers{display:none}
 @media (min-width:1180px){
   .side-stickers{display:block}
@@ -402,7 +402,7 @@ nav::after{height:2px;opacity:.9}
 .tabs a{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:.92rem;color:var(--muted);padding:6px 13px 6px 8px}
 .tabs a:hover:not([aria-current]){background:var(--solid);color:var(--ink)}
 .tabs a[aria-current="page"]{background:var(--iri);color:var(--on-iri);box-shadow:0 6px 14px -8px rgba(200,80,150,.7)}
-.ic{width:24px;height:24px;flex:none;color:var(--ic-ink);display:inline-block}
+.ic{width:30px;height:30px;flex:none;display:inline-block;margin-block:-4px}
 .ic svg{width:100%;height:100%;display:block}
 
 /* Tarjetas */
@@ -430,9 +430,9 @@ nav::after{height:2px;opacity:.9}
 .seg button[aria-pressed="true"] span{color:var(--on-iri);opacity:.8}
 textarea,select,input[type=text],input[type=email],input[type=password]{background:var(--solid);border:1.5px solid var(--line);border-radius:16px;font-weight:600}
 textarea:focus,select:focus,input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
-.more-btn{width:38px;height:38px;background:var(--solid);color:var(--ic-ink);border:1.5px solid var(--line)}
-.more-btn svg{width:24px;height:24px}
-.more-btn[aria-expanded="true"]{background:var(--iri);color:var(--ic-ink)}
+.more-btn{width:42px;height:42px;background:none;border:0;padding:0;box-shadow:none}
+.more-btn svg{width:42px;height:42px;display:block}
+.more-btn[aria-expanded="true"]{background:none;transform:scale(.92)}
 .msg{border-radius:20px}
 .msg.me{background:var(--iri);color:var(--on-iri);font-weight:600}
 .msg.bot{background:var(--solid)}
