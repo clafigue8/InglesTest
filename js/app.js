@@ -942,14 +942,9 @@ function route(){var h=(location.hash||"#inicio").slice(1);if(VIEWS.indexOf(h)<0
 window.addEventListener("hashchange",function(){route();window.scrollTo(0,0);});
 
 
-/* ---------- Interacciones: bienvenida que se enciende y tarjeta de ejemplo ---------- */
+/* ---------- Interacciones: la bienvenida se enciende al aparecer ---------- */
 function initMotion(){
   document.querySelectorAll(".welcome .intro, .welcome .facts li span").forEach(function(n){M.lightUp(n);});
-  var f=document.querySelector(".welcome .facts"),v=V&&V[0];
-  if(f&&v&&!document.querySelector(".flipdemo")){
-    var demo=el("div",{cls:"demo-wrap"},[el("span",{cls:"label",text:"Pruébalo: así son las tarjetas"}),M.flipCard(v[1],v[2]+" · "+v[3],"Toca la tarjeta para darle la vuelta","Voltear la tarjeta")]);
-    f.after(demo);
-  }
 }
 
 /* ---------- Barra flotante: pregúntale al tutor ---------- */

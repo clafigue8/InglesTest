@@ -209,9 +209,6 @@ export const EN = {
   // Frases del día (traducciones) y otros
   "Pasos pequeños, todos los días.": "Small steps, every day.",
   "Sistema": "System",
-  "Pruébalo: así son las tarjetas": "Try it: this is what the cards are like",
-  "Toca la tarjeta para darle la vuelta": "Tap the card to flip it",
-  "Voltear la tarjeta": "Flip the card",
   "«¿cuándo uso passé composé o imparfait?»": "«when do I use the passé composé or the imparfait?»",
   "Pregúntale al tutor": "Ask the tutor",
   "Preguntar": "Ask",

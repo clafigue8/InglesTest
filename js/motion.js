@@ -1,5 +1,5 @@
-// Interacciones suaves: números que suben, texto que se enciende, premio que vuela a tus XP
-// y una tarjeta de ejemplo que se voltea. Todo se desactiva si el sistema pide menos movimiento.
+// Interacciones suaves: números que suben, texto que se enciende, premio que vuela a tus XP.
+// Todo se desactiva si el sistema pide menos movimiento.
 export const reduceMotion = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Cuenta de 0 hasta el número que hay dentro del texto (p. ej. «12 días», «3.5 h», «40%»). */
@@ -61,16 +61,4 @@ export function flyToXP(from, svg) {
     { transform: `translate(${dx}px,${dy}px) scale(.5)`, opacity: 0.9 },
   ], { duration: 850, easing: "cubic-bezier(.5,0,.3,1)" });
   anim.onfinish = () => { p.remove(); const s = to.closest(".stat") || to; s.classList.remove("pop"); void s.offsetWidth; s.classList.add("pop"); };
-}
-
-/** Tarjeta de ejemplo que se voltea al tocarla. */
-export function flipCard(front, back, hint, flipLabel) {
-  const c = document.createElement("button");
-  c.type = "button"; c.className = "flipdemo"; c.setAttribute("aria-label", flipLabel);
-  c.innerHTML = '<span class="fd-in"><span class="fd-f"></span><span class="fd-b"></span></span><span class="fd-hint"></span>';
-  c.querySelector(".fd-f").textContent = front;
-  c.querySelector(".fd-b").textContent = back;
-  c.querySelector(".fd-hint").textContent = hint;
-  c.addEventListener("click", () => c.classList.toggle("flipped"));
-  return c;
 }
