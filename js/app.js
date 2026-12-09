@@ -3,6 +3,8 @@ import * as X from "./practice.js";
 import * as P from "./placement.js";
 import { ask, getKey, setKey, errorText, MODEL } from "./claude.js";
 import * as cloud from "./cloud.js";
+import { initDecor, celebrate, decorateTabs } from "./decor.js";
+import { ICONS } from "./icons.js";
 
 var LANG_CODE="en";
 var LS=LANG_CODE==="en"?"rutab2:v1":"rutab2:"+LANG_CODE+":v1";
@@ -12,7 +14,7 @@ function save(){S.updatedAt=Date.now();try{localStorage.setItem(LS,JSON.stringif
 function $(id){return document.getElementById(id);}
 function el(tag,attrs,kids){var n=document.createElement(tag);if(attrs)for(var a in attrs){if(a==="text")n.textContent=attrs[a];else if(a==="cls")n.className=attrs[a];else if(a.slice(0,2)==="on")n.addEventListener(a.slice(2),attrs[a]);else n.setAttribute(a,attrs[a]);}(kids||[]).forEach(function(c){if(c!=null)n.appendChild(typeof c==="string"?document.createTextNode(c):c);});return n;}
 /* ---------- Textos largos plegados tras un icono de librito con lápiz ---------- */
-var BOOK_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.2c2.6-1.3 5.6-1.3 8.5.4v12.6c-2.9-1.7-5.9-1.7-8.5-.4z"/><path d="M11 6.6c1-.6 2-.9 3-1.1"/><path d="M19.5 12.3v6.5c-2.9-1.3-5.8-1.3-8.5.4"/><path d="M20.3 2.6l1.6 1.6-6.4 6.4-2.3.7.7-2.3z"/><path d="M18.8 4.1l1.6 1.6"/></svg>';
+var BOOK_ICON=ICONS.book;
 var foldSeq=0;
 function foldAfter(anchor,target,label){
   if(!anchor||!target||!anchor.parentNode)return;
@@ -282,7 +284,7 @@ function logMin(m){S.minutes=Math.round(((S.minutes||0)+m)*10)/10;}
 function mistake(item){S.review=S.review||[];X.addMistake(S.review,item,X.dayNumber());save();renderBadge();}
 function unMistake(key){S.review=(S.review||[]).filter(function(q){return q.key!==key;});save();renderBadge();}
 function dueCount(){return X.dueItems(S.review||[],X.dayNumber()).length;}
-function renderBadge(){var a=document.querySelector('#tabs a[href="#practica"]');if(!a)return;var n=dueCount();a.textContent=n?"Práctica ("+n+")":"Práctica";}
+function renderBadge(){var a=document.querySelector('#tabs a[href="#practica"]');if(!a)return;var n=dueCount();a.textContent=n?"Práctica ("+n+")":"Práctica";decorateTabs();}
 function currentTheta(){var h=S.history||[];if(h.length)return h[h.length-1].theta;return S.test?S.test.theta:null;}
 
 /* ---------- Escribir frases completas ---------- */
@@ -304,7 +306,7 @@ function writeTask(opts){
   function check(){
     var a=inp.value.trim();if(!a||done)return;done=true;inp.disabled=true;btn.disabled=true;out.innerHTML="";
     if(X.isAccepted(a,opts.accepted)){
-      out.appendChild(el("p",{cls:"verdict ok",text:"¡Correcto!"}));
+      out.appendChild(el("p",{cls:"verdict ok",text:"¡Correcto!"}));celebrate(btn);
       if(opts.accepted.length>1)out.appendChild(el("p",{cls:"note",text:"Otra forma de decirlo: "+opts.accepted.filter(function(x){return !X.isAccepted(a,[x]);})[0]}));
       opts.onDone&&opts.onDone(true);return;
     }
@@ -433,7 +435,7 @@ function wFinish(){
   var r=P.summarize(BANK,W.asked,W.prior),prev=currentTheta();track("control",{level:r.level,n:r.n,correct:r.correct});
   S.history=S.history||[];S.history.push({day:X.dayNumber(),theta:r.theta,level:r.level,kind:"control"});
   S.level=r.level;S.lastCheck=X.dayNumber();
-  W={phase:"done",r:r,prev:prev};addXP(r.correct*3);save();renderStats();renderPlan();renderPractice();window.scrollTo(0,0);
+  W={phase:"done",r:r,prev:prev};addXP(r.correct*3);celebrate(null,14);save();renderStats();renderPlan();renderPractice();window.scrollTo(0,0);
 }
 function progressChart(hist){
   if(!hist||!hist.length)return null;
@@ -517,7 +519,7 @@ function renderLesson(){
     ord.forEach(function(op){
       var b=el("button",{cls:"opt",type:"button",text:op.o});
       b.addEventListener("click",function(){
-        answered++;logMin(0.5);if(op.ok){right++;addXP(10);}else mistake({key:"g:"+i+":"+qi,kind:"g",ref:[i,qi]});
+        answered++;logMin(0.5);if(op.ok){right++;addXP(10);celebrate(b,6);}else mistake({key:"g:"+i+":"+qi,kind:"g",ref:[i,qi]});
         Array.prototype.forEach.call(opts.children,function(c,ci){c.disabled=true;if(ord[ci].ok)c.classList.add("right");});
         if(!op.ok)b.classList.add("wrong");
         why.textContent=q[2];why.hidden=false;
@@ -738,7 +740,7 @@ function onUser(u){
   }).catch(function(e){setSync("No se pudo leer tu progreso de la nube: "+((e&&e.code)||"error"));renderAccount();});
 }
 function renderAcctBtn(){
-  var t=$("tab-cuenta");if(t){t.hidden=!cloud.enabled;t.textContent=cloudUser?"Mi cuenta":"Entrar";}
+  var t=$("tab-cuenta");if(t){t.hidden=!cloud.enabled;t.textContent=cloudUser?"Mi cuenta":"Entrar";}decorateTabs();
   var a=$("tab-admin");if(a)a.hidden=!amAdmin;
   var w=$("welcome-login");if(w){w.hidden=!cloud.enabled;w.textContent=cloudUser?"Mi cuenta"+(amAdmin?" y administración":""):"Ya tengo cuenta: entrar";}
 }
@@ -890,6 +892,7 @@ $("scene").addEventListener("change",startScene);
 $("restart").addEventListener("click",startScene);
 $("composer").addEventListener("submit",send);
 
+initDecor();
 foldStatic();
 $("welcome-start").addEventListener("click",startTest);
 $("welcome-skip").addEventListener("click",function(){chooseStart(1);});
