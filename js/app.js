@@ -298,13 +298,14 @@ function writeTask(opts){
   var wrap=el("div",{cls:"wtask"});
   var inp=el("input",{type:"text",cls:"winput",placeholder:opts.placeholder||"Escribe la frase en "+LANG.lower+"…",autocomplete:"off",autocapitalize:"off",spellcheck:"false","aria-label":opts.placeholder||"Tu respuesta en "+LANG.lower+""});
   var btn=el("button",{cls:"btn",type:"button",text:"Comprobar"});
-  var out=el("div",{cls:"wout"}),done=false;
+  var out=el("div",{cls:"wout"}),done=false,retry=false;
   function check(){
     var a=inp.value.trim();if(!a||done)return;done=true;inp.disabled=true;btn.disabled=true;out.innerHTML="";
     if(X.isAccepted(a,opts.accepted)){
       out.appendChild(el("p",{cls:"verdict ok",text:"¡Correcto!"}));celebrate(btn);
+      if(retry){out.appendChild(el("p",{cls:"note",text:"¡Bien! Esta frase volverá en tu repaso para que se te quede."}));return;}
       var ah=X.accentHint(a,opts.accepted);if(ah)out.appendChild(el("p",{cls:"note",text:"Ojo con las tildes: "+ah}));
-      if(opts.accepted.length>1)out.appendChild(el("p",{cls:"note",text:"Otra forma de decirlo: "+opts.accepted.filter(function(x){return !X.isAccepted(a,[x]);})[0]}));
+      var alt=opts.accepted.filter(function(x){return !X.isAccepted(a,[x]);})[0];if(alt)out.appendChild(el("p",{cls:"note",text:"Otra forma de decirlo: "+alt}));
       opts.onDone&&opts.onDone(true);return;
     }
     var best=X.closest(a,opts.accepted);
@@ -313,15 +314,16 @@ function writeTask(opts){
     out.appendChild(el("span",{cls:"label",text:"Tu frase comparada · verde: faltaba · tachado: sobraba"}));
     out.appendChild(diffView(best,a));
     var row=el("div",{cls:"row"});
-    if(opts.allowOverride!==false)row.appendChild(el("button",{cls:"btn ghost",type:"button",text:"Mi frase también es correcta",onclick:function(){row.remove();out.appendChild(el("p",{cls:"note",text:"Anotada como correcta."}));opts.onChange&&opts.onChange(true);}}));
-    if(opts.allowClaude&&getKey())row.appendChild(el("button",{cls:"btn ghost",type:"button",text:"Que la revise Claude",onclick:function(ev){
+    row.appendChild(el("button",{cls:"btn",type:"button",text:"Reintentar",onclick:function(){retry=true;done=false;out.innerHTML="";inp.disabled=false;btn.disabled=false;inp.value="";inp.focus({preventScroll:true});}}));
+    if(!retry&&opts.allowOverride!==false)row.appendChild(el("button",{cls:"btn ghost",type:"button",text:"Mi frase también es correcta",onclick:function(){row.remove();out.appendChild(el("p",{cls:"note",text:"Anotada como correcta."}));opts.onChange&&opts.onChange(true);}}));
+    if(!retry&&opts.allowClaude&&getKey())row.appendChild(el("button",{cls:"btn ghost",type:"button",text:"Que la revise Claude",onclick:function(ev){
       ev.currentTarget.disabled=true;var msg=el("p",{cls:"note",text:"Revisando…"});out.appendChild(msg);
       ask({messages:[{role:"user",content:"Un estudiante "+(LANG.learner||"hispanohablante")+" de "+LANG.lower+" debía traducir: «"+opts.prompt+"».\nRespuesta modelo: \""+opts.accepted[0]+"\"\nEl estudiante escribió: \""+a+"\"\n¿Es la frase del estudiante correcta y natural en "+LANG.lower+" con ese significado, aunque no sea idéntica a la modelo? Explica en "+(LANG.explainIn||"español")+" en una o dos frases."}],effort:"low",schema:TR_SCHEMA})
       .then(function(raw){var r=JSON.parse(raw);msg.textContent=(r.correcta?"Claude: es correcta. ":"Claude: no es correcta. ")+r.explicacion;if(r.correcta){row.remove();opts.onChange&&opts.onChange(true);}})
       .catch(function(e){msg.textContent=errorText(e&&e.code);});
     }}));
-    if(row.children.length)out.appendChild(row);
-    opts.onDone&&opts.onDone(false);
+    out.appendChild(row);
+    if(!retry)opts.onDone&&opts.onDone(false);
   }
   btn.addEventListener("click",check);
   inp.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();check();}});
@@ -511,16 +513,21 @@ function renderLesson(){
   var quiz=el("div",{});var right=0,answered=0;
   var scoreEl=el("p",{cls:"note",text:"Responde las 4 preguntas."});
   g.q.forEach(function(q,qi){
-    var opts=el("div",{cls:"opts"}),why=el("p",{cls:"why",hidden:""});
+    var opts=el("div",{cls:"opts"}),why=el("p",{cls:"why",hidden:""}),tries=0;
     var ord=shuffle(q[1].map(function(o,k){return{o:o,ok:k===0};}));
     ord.forEach(function(op){
       var b=el("button",{cls:"opt",type:"button",text:op.o});
       b.addEventListener("click",function(){
-        answered++;logMin(0.5);if(op.ok){right++;addXP(10);celebrate(b,6);}else mistake({key:"g:"+i+":"+qi,kind:"g",ref:[i,qi]});
-        Array.prototype.forEach.call(opts.children,function(c,ci){c.disabled=true;if(ord[ci].ok)c.classList.add("right");});
-        if(!op.ok)b.classList.add("wrong");
+        tries++;logMin(0.5);
+        if(!op.ok){
+          if(tries===1)mistake({key:"g:"+i+":"+qi,kind:"g",ref:[i,qi]});
+          b.classList.add("wrong");b.disabled=true;why.textContent="No es esa. Pista: "+q[2]+" Vuelve a intentarlo.";why.hidden=false;return;
+        }
+        answered++;if(tries===1){right++;addXP(10);}celebrate(b,6);
+        Array.prototype.forEach.call(opts.children,function(c){c.disabled=true;});b.classList.add("right");
         why.textContent=q[2];why.hidden=false;
-        if(answered===g.q.length){track("grammar_quiz",{topic:g.t,score:right});var best=S.grammar[i];if(best==null||right>best)S.grammar[i]=right;save();renderGlist();scoreEl.textContent="Resultado: "+right+"/4. "+(right===4?"¡Perfecto! Tema dominado.":"Repasa la explicación y vuelve a intentarlo.");scoreEl.style.fontWeight="600";}
+        if(answered===g.q.length){track("grammar_quiz",{topic:g.t,score:right});var best=S.grammar[i];if(best==null||right>best)S.grammar[i]=right;save();renderGlist();scoreEl.textContent="Resultado: "+right+"/4 a la primera. "+(right===4?"¡Perfecto! Tema dominado.":"Repasa la explicación y vuelve a intentarlo.");scoreEl.style.fontWeight="600";
+          if(right<4)scoreEl.after(el("button",{cls:"btn ghost",type:"button",text:"Repetir las preguntas",onclick:function(){renderLesson();}}));}
       });
       opts.appendChild(b);
     });

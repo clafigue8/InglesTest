@@ -209,6 +209,12 @@ export const EN = {
   // Frases del día (traducciones) y otros
   "Pasos pequeños, todos los días.": "Small steps, every day.",
   "Sistema": "System",
+  "¡Bien! Esta frase volverá en tu repaso para que se te quede.": "Well done! This sentence will come back in your review so it sticks.",
+  "Reintentar": "Try again",
+  "No es esa. Pista: ": "Not that one. Hint: ",
+  " Vuelve a intentarlo.": " Try again.",
+  "/4 a la primera. ": "/4 on the first try. ",
+  "Repetir las preguntas": "Redo the questions",
   " correctas. Las que fallaste vuelven mañana; las que acertaste, más adelante.": " correct. The ones you missed come back tomorrow; the ones you got right, later on.",
   " correctas": " correct",
   "gramática": "grammar",

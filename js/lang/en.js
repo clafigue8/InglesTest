@@ -180,7 +180,7 @@ export const BANK=[
 // es: frase en español · en: traducciones aceptadas (la primera es la modelo).
 export const TR=[
  [{es:"He estado en Londres tres veces.",en:["I have been to London three times.","I've been to London three times."]},
-  {es:"Ayer perdí las llaves.",en:["I lost my keys yesterday.","Yesterday I lost my keys."]},
+  {es:"Ayer perdí las llaves.",en:["I lost my keys yesterday.","Yesterday I lost my keys.","I lost the keys yesterday.","Yesterday I lost the keys."]},
   {es:"Vivimos aquí desde 2019.",en:["We have lived here since 2019.","We have been living here since 2019."]}],
  [{es:"Cuando era niño, solía jugar al fútbol.",en:["When I was a child, I used to play football.","When I was a kid, I used to play football.","I used to play football when I was a child."]},
   {es:"Estoy acostumbrado a trabajar de noche.",en:["I am used to working at night.","I'm used to working at night."]},
@@ -205,7 +205,7 @@ export const TR=[
   {es:"El hombre cuyo coche robaron llamó a la policía.",en:["The man whose car was stolen called the police."]}],
  [{es:"Debe de estar agotada.",en:["She must be exhausted."]},
   {es:"No puede ser Tom; está en Japón.",en:["It can't be Tom; he is in Japan.","That can't be Tom; he is in Japan.","It can't be Tom, he is in Japan.","That can't be Tom, he is in Japan."]},
-  {es:"Puede que me haya dejado la cartera en el restaurante.",en:["I may have left my wallet at the restaurant.","I might have left my wallet at the restaurant.","I may have left my wallet in the restaurant.","I might have left my wallet in the restaurant."]}],
+  {es:"Puede que me haya dejado la cartera en el restaurante.",en:["I may have left my wallet at the restaurant.","I might have left my wallet at the restaurant.","I may have left my wallet in the restaurant.","I might have left my wallet in the restaurant.","I may have left the wallet at the restaurant.","I might have left the wallet at the restaurant.","I may have left the wallet in the restaurant.","I might have left the wallet in the restaurant."]}],
  [{es:"Me encanta leer por la noche.",en:["I love reading at night.","I love to read at night.","I love reading in the evening.","I enjoy reading at night."]},
   {es:"Ella decidió estudiar en el extranjero.",en:["She decided to study abroad."]},
   {es:"Tengo ganas de verte.",en:["I am looking forward to seeing you.","I'm looking forward to seeing you."]}],
