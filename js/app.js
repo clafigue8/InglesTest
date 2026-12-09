@@ -740,7 +740,7 @@ function onUser(u){
 function renderAcctBtn(){
   var t=$("tab-cuenta");if(t){t.hidden=!cloud.enabled;t.textContent=cloudUser?"Mi cuenta":"Entrar";}
   var a=$("tab-admin");if(a)a.hidden=!amAdmin;
-  var w=$("welcome-login");if(w)w.hidden=!cloud.enabled||!!cloudUser;
+  var w=$("welcome-login");if(w){w.hidden=!cloud.enabled;w.textContent=cloudUser?"Mi cuenta"+(amAdmin?" y administración":""):"Ya tengo cuenta: entrar";}
 }
 function renderAccount(){
   var box=$("accountbox");if(!box)return;box.innerHTML="";
@@ -872,7 +872,7 @@ function renderAdmin(){
 /* ---------- Routing ---------- */
 var VIEWS=["bienvenida","cuenta","admin","plan","test","practica","gramatica","vocabulario","escritura","conversacion","recursos","ajustes"];
 function route(){var h=(location.hash||"#plan").slice(1);if(VIEWS.indexOf(h)<0)h="plan";
-  if(!S.onboarded&&h!=="test"&&h!=="cuenta")h="bienvenida";
+  if(!S.onboarded&&h!=="test"&&h!=="cuenta"&&h!=="admin")h="bienvenida";
   if(h==="admin"&&!amAdmin)h="plan";
   if(S.onboarded&&h==="bienvenida")h="plan";
   document.body.classList.toggle("onboarding",!S.onboarded);
@@ -897,4 +897,4 @@ initSettings();initMic();
 renderAcctBtn();renderAccount();
 if(cloud.enabled)cloud.init(onUser).catch(function(){setSync("No se pudo conectar con el servidor de cuentas.");});
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden"&&syncTimer)pushNow();});
-if($("welcome-login"))$("welcome-login").addEventListener("click",function(){authMode="entrar";location.hash="#cuenta";});
+if($("welcome-login"))$("welcome-login").addEventListener("click",function(){if(!cloudUser)authMode="entrar";location.hash="#cuenta";});
