@@ -823,18 +823,38 @@ var EXTRA_CATS=V2.map(function(v){return v[0];}).filter(function(c,i,a){return a
 function deck(){
   var d=[];
   V.forEach(function(v,i){d.push({key:String(i),cat:v[0],en:v[1],es:v[2],eg:v[3]});});
-  V2.forEach(function(v,i){d.push({key:"x"+i,cat:v[0],en:v[1],es:v[2],eg:v[3]});});
+  V2.forEach(function(v,i){d.push({key:"x"+i,cat:v[0],en:v[1],es:v[2],eg:v[3],theme:v[4]||""});});
   (S.myCards||[]).forEach(function(c){d.push({key:"m"+c.id,cat:"Mis palabras",en:c.en,es:c.es,eg:c.eg||""});});
   return d;
 }
 var curCard=null,flipped=false;
 function box(k){return (S.cards[k]&&S.cards[k].b)||1;}
 function inCat(c){return S.cat==="Todas"||c.cat===S.cat;}
+// Palabras nuevas: entran unas pocas al día, en orden de nivel empezando por el tuyo.
+// Las ya vistas se repasan según su caja (sistema Leitner).
+var NEW_PER_DAY={estandar:15,intensivo:30};
+function newLimit(){return NEW_PER_DAY[modeKey()]||15;}
+function newToday(){return S.newDay&&S.newDay.d===today()?S.newDay.n:0;}
+function isNewCard(c){return c.key.charAt(0)!=="m"&&!S.cards[c.key];}
+function cardLevel(c){return c.key.charAt(0)==="x"?c.cat.slice(0,2):(LANG.vocabLevel||"B1");}
+function unseenCards(pool){
+  var base=LV_ORDER.indexOf(String(S.level||"").slice(0,2));if(base<0)base=0;
+  return pool.map(function(c,i){var l=LV_ORDER.indexOf(cardLevel(c));return{c:c,i:i,r:l>=base?l-base:10+base-l};})
+    .filter(function(x){return isNewCard(x.c);}).sort(function(a,b){return a.r-b.r||a.i-b.i;}).map(function(x){return x.c;});
+}
+function canLearnNew(){return newToday()<newLimit()||S.moreNew===today();}
 function pickCard(){
   var pool=deck().filter(inCat);
   if(!pool.length){curCard=null;renderCard();return;}
-  var w=[];pool.forEach(function(c){var b=box(c.key);var n=b===1?8:b===2?4:b===3?2:b===4?1:0;if(b===5&&Math.random()<.15)n=1;for(var k=0;k<n;k++)w.push(c);});
-  if(!w.length)w=pool;
+  var unseen=unseenCards(pool).filter(function(c){return !curCard||c.key!==curCard.key;});
+  var w=[];pool.forEach(function(c){if(isNewCard(c))return;var b=box(c.key);var n=b===1?8:b===2?4:b===3?2:b===4?1:0;if(b===5&&Math.random()<.15)n=1;for(var k=0;k<n;k++)w.push(c);});
+  var low=pool.filter(function(c){return !isNewCard(c)&&box(c.key)<=2;}).length;
+  if(unseen.length&&canLearnNew()&&(!w.length||low<12||Math.random()<0.35)){curCard=unseen[0];flipped=false;renderCard();return;}
+  if(!w.length){
+    var seen=pool.filter(function(c){return !isNewCard(c);});
+    if(seen.length){w=seen;}
+    else{curCard=null;renderCard();return;}
+  }
   var c,tries=0;do{c=w[Math.floor(Math.random()*w.length)];tries++;}while(curCard&&c.key===curCard.key&&tries<20);
   curCard=c;flipped=false;renderCard();
 }
@@ -846,14 +866,23 @@ function renderDir(){
   });
 }
 function gradeCard(v,ok){
+  if(isNewCard(v)){var n=newToday();S.newDay={d:today(),n:n+1};}
   if(ok){S.cards[v.key]={b:Math.min(5,box(v.key)+1)};addXP(2);}else{S.cards[v.key]={b:1};save();}
   logMin(0.3);renderBoxes();
 }
 function renderCard(){
   var c=$("card"),b=$("cardbtns");c.innerHTML="";b.innerHTML="";
   var v=curCard;
-  if(!v){c.appendChild(el("div",{cls:"note",text:S.cat==="Mis palabras"?"Aún no has añadido palabras. Usa el formulario de abajo.":"No hay tarjetas en esta categoría."}));return;}
-  c.appendChild(el("span",{cls:"label",text:v.cat+" · caja "+box(v.key)}));
+  if(!v){
+    var left=unseenCards(deck().filter(inCat)).length;
+    if(left&&!canLearnNew()){
+      c.appendChild(el("div",{cls:"note",text:"¡Ya aprendiste las "+newLimit()+" palabras nuevas de hoy! Mañana llegan más. Si tienes energía, puedes seguir."}));
+      b.appendChild(el("button",{cls:"btn",type:"button",text:"Aprender más palabras hoy",onclick:function(){S.moreNew=today();save();pickCard();}}));
+      return;
+    }
+    c.appendChild(el("div",{cls:"note",text:S.cat==="Mis palabras"?"Aún no has añadido palabras. Usa el formulario de abajo.":"No hay tarjetas en esta categoría."}));return;
+  }
+  c.appendChild(el("span",{cls:"label",text:(isNewCard(v)?"Nueva · ":"")+v.cat+(v.theme?" · "+v.theme:"")+(isNewCard(v)?"":" · caja "+box(v.key))}));
   if((S.cardDir||"en-es")==="es-en"){
     c.appendChild(el("div",{cls:"en",text:v.es}));
     var task=writeTask({prompt:v.es,accepted:[v.en],placeholder:"Escríbelo en "+LANG.lower+"…",allowOverride:true,
@@ -875,7 +904,12 @@ function renderCard(){
     b.appendChild(el("button",{cls:"btn",type:"button",text:"La sabía",onclick:function(){gradeCard(v,true);pickCard();}}));
   }
 }
-function renderBoxes(){var cnt=[0,0,0,0,0];deck().filter(inCat).forEach(function(v){cnt[box(v.key)-1]++;});var b=$("boxes");b.innerHTML="";cnt.forEach(function(n,i){b.appendChild(el("span",{text:"Caja "+(i+1)+": "+n}));});b.appendChild(el("span",{text:"Dominadas: "+cnt[4]+"/"+cnt.reduce(function(a,c){return a+c;},0)}));}
+function renderBoxes(){var cnt=[0,0,0,0,0],nw=0,all=deck().filter(inCat);all.forEach(function(v){if(isNewCard(v))nw++;else cnt[box(v.key)-1]++;});var b=$("boxes");b.innerHTML="";
+  b.appendChild(el("span",{cls:"newcount",text:"Nuevas hoy: "+Math.min(newToday(),newLimit())+"/"+newLimit()}));
+  cnt.forEach(function(n,i){b.appendChild(el("span",{text:"Caja "+(i+1)+": "+n}));});
+  b.appendChild(el("span",{text:"Por aprender: "+nw}));
+  if(nw&&!canLearnNew())b.appendChild(el("button",{cls:"btn ghost small",type:"button",text:"Más palabras nuevas hoy",onclick:function(){S.moreNew=today();save();renderBoxes();pickCard();}}));
+  b.appendChild(el("span",{text:"Dominadas: "+cnt[4]+"/"+all.length}));}
 function renderMyWords(){
   var ul=$("mywords");if(!ul)return;ul.innerHTML="";
   (S.myCards||[]).slice().reverse().forEach(function(c){

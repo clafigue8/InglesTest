@@ -1,6 +1,10 @@
 // Contenido del curso: edita aquí temas, preguntas, tarjetas y situaciones.
 // La parte A1–A2 está en en-basic.js y se combina abajo con la B1–C1 de este archivo.
 import { PHASES_AB, G_AB, TR_AB, V2_AB, SCENES_AB, PROMPTS_AB } from "./en-basic.js";
+import { VOCAB_A1 } from "./vocab-en-a1.js";
+import { VOCAB_A2 } from "./vocab-en-a2.js";
+import { VOCAB_B1 } from "./vocab-en-b1.js";
+import { VOCAB_B2 } from "./vocab-en-b2.js";
 
 const PHASES_BC=[
  {name:"Fase 3 · Base sólida B1",range:"Unidades 9–12",weeks:[
@@ -301,7 +305,15 @@ const V2_BC=[
 export const PHASES=PHASES_AB.concat(PHASES_BC);
 export const G=G_BC.concat(G_AB);
 export const TR=TR_BC.concat(TR_AB);
-export const V2=V2_BC.concat(V2_AB);
+// Vocabulario por niveles (A1–B2): [categoría, palabra, significado, ejemplo, tema].
+// Se quitan las palabras que ya están en V o V2 para no repetir tarjetas.
+const VOCAB_LEVELS=(function(){
+  const seen=new Set();V.forEach((v)=>seen.add(v[1].toLowerCase()));V2_BC.concat(V2_AB).forEach((v)=>seen.add(v[1].toLowerCase()));
+  const out=[];
+  VOCAB_A1.concat(VOCAB_A2,VOCAB_B1,VOCAB_B2).forEach((v)=>{const k=v[2].toLowerCase();if(seen.has(k))return;seen.add(k);out.push([v[0]+" esencial",v[2],v[3],v[4],v[1]]);});
+  return out;
+})();
+export const V2=V2_BC.concat(V2_AB,VOCAB_LEVELS);
 export const SCENES=SCENES_AB.concat(SCENES_BC);
 export const PROMPTS=PROMPTS_AB.concat(PROMPTS_BC);
 

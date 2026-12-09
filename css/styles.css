@@ -535,3 +535,4 @@ body:has(#askbar:not([hidden])){padding-bottom:86px}
 @media (max-width:600px){.mkbar{grid-template-columns:1fr auto}.mkbar .progress{grid-column:1/-1;grid-row:2}}
 .seg.mkdur{grid-template-columns:repeat(4,1fr)}
 .seg.mkdur button{text-align:center;font-weight:700;padding:10px 6px}
+.boxes span.newcount{background:var(--accent-soft,#fde7f0);border-color:transparent}
