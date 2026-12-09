@@ -560,9 +560,117 @@ function renderExam(){
     if(r.reviewWeeks){var a=e.date.split("-").map(Number),rv=new Date(a[0],a[1]-1,a[2]-14);ul.appendChild(el("li",{text:"Desde el "+rv.toLocaleDateString(UI_LOCALE,{day:"numeric",month:"long"})+", deja el plan y dedica las 2 últimas semanas a simulacros, lecturas y tu repaso de errores."}));}
     p.appendChild(ul);
   }
-  p.appendChild(el("div",{cls:"row"},[el("button",{cls:"btn ghost",type:"button",text:"Cambiar examen o fecha",onclick:function(){examEditing=true;renderExam();}}),el("button",{cls:"btn ghost",type:"button",text:"Quitar",onclick:function(){if(confirm("¿Quitar tu examen?")){S.exam=null;save();renderPlan();}}})]));
+  p.appendChild(el("div",{cls:"row"},[el("a",{cls:"btn",href:"#simulacro",text:"Hacer un simulacro"}),el("button",{cls:"btn ghost",type:"button",text:"Cambiar examen o fecha",onclick:function(){examEditing=true;renderExam();}}),el("button",{cls:"btn ghost",type:"button",text:"Quitar",onclick:function(){if(confirm("¿Quitar tu examen?")){S.exam=null;save();renderPlan();}}})]));
 }
 function fmtNum(n){return String(n).replace(".",UI_LOCALE==="en"?".":",");}
+
+/* ---------- Simulacro de examen: lectura, gramática y escritura con tiempo ---------- */
+var MK={phase:"intro"},mkTimer=null;
+var MK_PARTS=[["lectura","Comprensión lectora",10],["gramatica","Gramática y vocabulario",12],["escritura","Expresión escrita",25]];
+function mockLevel(){return (S.exam&&S.exam.level)||(S.level||"B1").slice(0,2);}
+function nearest(list,lvlOf,L,n){var o=LEVELS,li=o.indexOf(L);return shuffle(list).sort(function(a,b){return Math.abs(o.indexOf(lvlOf(a))-li)-Math.abs(o.indexOf(lvlOf(b))-li);}).slice(0,n);}
+function startMock(){
+  var L=mockLevel();
+  MK={phase:"lectura",level:L,readings:nearest(READINGS,function(r){return r.lvl;},L,2),rAns:{},
+    items:nearest(BANK.map(function(b,i){return i;}).filter(function(i){return !BANK[i].text;}),function(i){return BANK[i].lvl;},L,10),gAns:{},
+    prompt:nearest(PROMPTS,function(p){return p[0];},L,1)[0],text:"",end:Date.now()+MK_PARTS.reduce(function(a,p){return a+p[2];},0)*60000};
+  MK.opts={};MK.items.forEach(function(i){MK.opts[i]=shuffle(BANK[i].opts.map(function(o,k){return{o:o,ok:k===0};}));});
+  track("mock_start",{level:L});tickMock();renderMock();window.scrollTo(0,0);
+}
+function tickMock(){clearInterval(mkTimer);mkTimer=setInterval(function(){var t=$("mk-timer");if(MK.phase==="intro"||MK.phase==="done"){clearInterval(mkTimer);return;}
+  var left=Math.max(0,MK.end-Date.now());if(t){t.textContent=Math.floor(left/60000)+":"+String(Math.floor(left/1000)%60).padStart(2,"0");t.classList.toggle("low",left<5*60000);}
+  if(!left){clearInterval(mkTimer);finishMock(true);}},1000);}
+function mockHead(title,idx){
+  var left=Math.max(0,MK.end-Date.now());
+  return el("div",{cls:"panel mkhead"},[el("div",{cls:"row",style:"justify-content:space-between;align-items:center"},[el("span",{cls:"label",text:"Simulacro "+MK.level+" · parte "+(idx+1)+" de 3"}),el("b",{cls:"mktimer",id:"mk-timer",text:Math.floor(left/60000)+":"+String(Math.floor(left/1000)%60).padStart(2,"0")})]),
+    el("h3",{text:title}),el("div",{cls:"progress"},[el("i",{style:"width:"+((idx+1)/3*100)+"%"})])]);
+}
+function renderMock(){
+  var box=$("mockbox");if(!box)return;box.innerHTML="";
+  if(MK.phase==="intro"||!MK.phase){
+    var L=mockLevel(),tot=MK_PARTS.reduce(function(a,p){return a+p[2];},0);
+    var kids=[el("span",{cls:"label",text:"Simulacro de examen · "+L}),el("h2",{text:"Practica como el día del examen"}),
+      el("p",{text:"Tres partes con tiempo total de "+tot+" minutos. No verás las respuestas hasta el final, como en un examen real."}),
+      el("ul",{cls:"examtips"},MK_PARTS.map(function(p){return el("li",{text:p[1]+" · "+p[2]+" min"});})),
+      el("p",{cls:"note",text:getKey()?"La expresión escrita la puntúa Claude al entregar.":"Sin clave de API, la expresión escrita no se puntúa: la nota final se calcula con lectura y gramática."})];
+    kids.push(el("div",{cls:"row"},[el("button",{cls:"btn",type:"button",text:"Empezar el simulacro",onclick:startMock}),el("a",{cls:"btn ghost",href:"#plan",text:"Volver al plan"})]));
+    box.appendChild(el("div",{cls:"panel exam"},kids));
+    var hist=(S.mocks||[]).slice(-6).reverse();
+    if(hist.length)box.appendChild(el("div",{cls:"panel",style:"display:grid;gap:8px"},[el("h3",{text:"Tus simulacros"})].concat(hist.map(function(m){return el("p",{cls:"note",text:fmtDay(m.d,{day:"numeric",month:"short"})+" · "+m.lvl+" · nota "+m.total+" % (lectura "+m.r+" %, gramática "+m.g+" %"+(m.w!=null?", escritura "+m.w+" %":"")+")"});}))));
+    return;
+  }
+  if(MK.phase==="lectura"){
+    box.appendChild(mockHead(MK_PARTS[0][1],0));
+    MK.readings.forEach(function(r){
+      var c=el("div",{cls:"panel rcard"},[el("span",{cls:"label",text:r.lvl}),el("h3",{text:r.title}),el("p",{cls:"rtext",text:r.text})]);
+      r.q.forEach(function(q,qi){var k=r.id+":"+qi,opts=el("div",{cls:"opts tf"});
+        [["Verdadero",true],["Falso",false]].forEach(function(o){var b=el("button",{cls:"opt",type:"button",text:o[0],"aria-pressed":String(MK.rAns[k]===o[1])});
+          b.addEventListener("click",function(){MK.rAns[k]=o[1];Array.prototype.forEach.call(opts.children,function(x){x.setAttribute("aria-pressed","false");});b.setAttribute("aria-pressed","true");});opts.appendChild(b);});
+        c.appendChild(el("div",{cls:"q"},[el("p",{cls:"qtext",text:(qi+1)+". "+q[0]}),opts]));});
+      box.appendChild(c);
+    });
+    box.appendChild(el("div",{cls:"row"},[el("button",{cls:"btn",type:"button",text:"Siguiente parte →",onclick:function(){MK.phase="gramatica";renderMock();window.scrollTo(0,0);}})]));
+    return;
+  }
+  if(MK.phase==="gramatica"){
+    box.appendChild(mockHead(MK_PARTS[1][1],1));
+    var c=el("div",{cls:"panel",style:"display:grid;gap:8px"});
+    MK.items.forEach(function(i,n){var it=BANK[i],opts=el("div",{cls:"opts"});
+      MK.opts[i].forEach(function(op){var b=el("button",{cls:"opt",type:"button",text:op.o,"aria-pressed":String(MK.gAns[i]===op.o)});
+        b.addEventListener("click",function(){MK.gAns[i]=op.o;Array.prototype.forEach.call(opts.children,function(x){x.setAttribute("aria-pressed","false");});b.setAttribute("aria-pressed","true");});opts.appendChild(b);});
+      var qp=gapText(it.q);qp.insertBefore(document.createTextNode((n+1)+". "),qp.firstChild);
+      c.appendChild(el("div",{cls:"q"},[qp,opts]));});
+    box.appendChild(c);
+    box.appendChild(el("div",{cls:"row"},[el("button",{cls:"btn ghost",type:"button",text:"← Lectura",onclick:function(){MK.phase="lectura";renderMock();}}),el("button",{cls:"btn",type:"button",text:"Siguiente parte →",onclick:function(){MK.phase="escritura";renderMock();window.scrollTo(0,0);}})]));
+    return;
+  }
+  if(MK.phase==="escritura"){
+    var p=MK.prompt;box.appendChild(mockHead(MK_PARTS[2][1],2));
+    var ta=el("textarea",{cls:"mkessay",rows:"12",placeholder:LANG.essayPlaceholder||"Empieza a escribir aquí...",spellcheck:"false"});ta.value=MK.text||"";
+    var wcEl=el("p",{cls:"note"});function upd(){MK.text=ta.value;var n=ta.value.trim()?ta.value.trim().split(/\s+/).length:0;wcEl.textContent=n+" palabras · objetivo "+p[3];}
+    ta.addEventListener("input",upd);upd();
+    box.appendChild(el("div",{cls:"panel",style:"display:grid;gap:10px"},[el("span",{cls:"label",text:p[0]+" · "+p[1]}),el("p",{cls:"qtext",text:p[2]}),ta,wcEl]));
+    box.appendChild(el("div",{cls:"row"},[el("button",{cls:"btn ghost",type:"button",text:"← Gramática",onclick:function(){MK.phase="gramatica";renderMock();}}),el("button",{cls:"btn",type:"button",text:"Entregar el simulacro",onclick:function(){if(confirm("¿Entregar el simulacro? Ya no podrás cambiar tus respuestas."))finishMock(false);}})]));
+    return;
+  }
+  if(MK.phase==="done")renderMockResult(box);
+}
+function finishMock(timeUp){
+  clearInterval(mkTimer);
+  var rr=0,rn=0;MK.readings.forEach(function(r){r.q.forEach(function(q,qi){rn++;if(MK.rAns[r.id+":"+qi]===q[1])rr++;});});
+  var gr=0;MK.items.forEach(function(i){if(MK.gAns[i]===BANK[i].opts[0])gr++;});
+  MK.res={r:Math.round(rr/rn*100),rr:rr,rn:rn,g:Math.round(gr/MK.items.length*100),gr:gr,gn:MK.items.length,w:null,wfb:null,timeUp:timeUp};
+  MK.phase="done";logMin(Math.round((Date.now()-(MK.end-47*60000))/60000));
+  var rec={d:new Date().toISOString().slice(0,10),lvl:MK.level,r:MK.res.r,g:MK.res.g,w:null,total:Math.round((MK.res.r+MK.res.g)/2)};
+  S.mocks=(S.mocks||[]).concat([rec]).slice(-30);addXP(rr*3+gr*3);save();track("mock_done",{level:MK.level,r:rec.r,g:rec.g});
+  renderMock();window.scrollTo(0,0);
+  var words=(MK.text||"").trim().split(/\s+/).filter(Boolean).length;
+  if(getKey()&&words>=30){
+    MK.res.wfb="Puntuando tu texto…";renderMock();
+    var p=MK.prompt;
+    ask({messages:[{role:"user",content:"Eres un examinador experto de "+LANG.exam+". Puntúa este texto de un estudiante "+(LANG.learner||"hispanohablante")+" para un examen de nivel "+MK.level+".\nTAREA ("+p[3]+" palabras): "+p[2]+"\n\nTEXTO:\n\"\"\"\n"+MK.text+"\n\"\"\"\n\nDa una nota de 0 a 100 según los criterios oficiales del nivel (contenido, organización, gramática, vocabulario) y un comentario breve en "+(LANG.explainIn||"español")+" (2 frases) con lo más importante que mejorar."}],
+      schema:{type:"object",properties:{nota:{type:"integer"},comentario:{type:"string"}},required:["nota","comentario"],additionalProperties:false}})
+    .then(function(raw){var r=JSON.parse(raw);MK.res.w=Math.max(0,Math.min(100,r.nota));MK.res.wfb=r.comentario;rec.w=MK.res.w;rec.total=Math.round((rec.r+rec.g+rec.w)/3);save();renderMock();})
+    .catch(function(e){MK.res.wfb=errorText(e&&e.code);renderMock();});
+  }else MK.res.wfb=words<30?"Escribiste menos de 30 palabras: la expresión escrita no se puntúa.":"Sin clave de API, la expresión escrita no se puntúa. Puedes corregirla en la pestaña Escritura.";
+}
+function renderMockResult(box){
+  var R=MK.res,total=R.w!=null?Math.round((R.r+R.g+R.w)/3):Math.round((R.r+R.g)/2),pass=total>=60;
+  var bars=[["Comprensión lectora",R.r,R.rr+"/"+R.rn],["Gramática y vocabulario",R.g,R.gr+"/"+R.gn],["Expresión escrita",R.w,R.w!=null?R.w+" %":"sin nota"]];
+  var kids=[el("span",{cls:"label",text:"Resultado del simulacro · "+MK.level}),el("div",{cls:"countdown"},[el("b",{text:total+" %"}),el("span",{text:pass?"Aprobarías con este resultado (referencia: 60 %).":"Aún por debajo del 60 % de referencia. Mira abajo qué repasar."})])];
+  if(R.timeUp)kids.push(el("p",{cls:"note",text:"Se acabó el tiempo: se entregó automáticamente."}));
+  bars.forEach(function(b){kids.push(el("div",{cls:"mkbar"},[el("span",{text:b[0]}),el("div",{cls:"progress"},[el("i",{style:"width:"+(b[1]||0)+"%"})]),el("b",{text:b[2]})]));});
+  if(R.wfb)kids.push(el("p",{cls:"note",text:"Escritura: "+R.wfb}));
+  kids.push(el("div",{cls:"row"},[el("button",{cls:"btn",type:"button",text:"Hacer otro simulacro",onclick:startMock}),el("a",{cls:"btn ghost",href:"#plan",text:"Volver al plan"})]));
+  box.appendChild(el("div",{cls:"panel exam"},kids));
+  var rev=el("div",{cls:"panel",style:"display:grid;gap:10px"},[el("h3",{text:"Revisa tus fallos"})]),any=false;
+  MK.readings.forEach(function(r){r.q.forEach(function(q,qi){var a=MK.rAns[r.id+":"+qi];if(a===q[1])return;any=true;
+    rev.appendChild(el("div",{cls:"q"},[el("p",{cls:"qtext",text:r.title+" · "+q[0]}),el("p",{cls:"note",text:(a==null?"Sin responder":"Respondiste «"+(a?"Verdadero":"Falso")+"»")+" · era «"+(q[1]?"Verdadero":"Falso")+"». En el texto: «"+q[2]+"»"})]));});});
+  MK.items.forEach(function(i){var it=BANK[i],a=MK.gAns[i];if(a===it.opts[0])return;any=true;
+    rev.appendChild(el("div",{cls:"q"},[gapText(it.q),el("p",{cls:"note"},[document.createTextNode((a==null?"Sin responder":"Respondiste «"+a+"»")+" · correcta: "),el("ins",{text:it.opts[0]})])]));});
+  if(!any)rev.appendChild(el("p",{cls:"note",text:"¡Sin fallos en lectura ni gramática!"}));
+  box.appendChild(rev);
+}
 
 /* ---------- Lectura con verdadero/falso ---------- */
 function readingScore(r){S.readings=S.readings||{};return S.readings[r.id];}
@@ -1061,13 +1169,13 @@ function renderHome(){
   var qe=qb.querySelector(".q-en");if(qe)M.lightUp(qe);
 }
 
-var VIEWS=["inicio","bienvenida","cuenta","admin","plan","test","practica","gramatica","vocabulario","escritura","conversacion","recursos","ajustes"];
+var VIEWS=["inicio","simulacro","bienvenida","cuenta","admin","plan","test","practica","gramatica","vocabulario","escritura","conversacion","recursos","ajustes"];
 function route(){var h=(location.hash||"#inicio").slice(1);if(VIEWS.indexOf(h)<0)h="inicio";
   if(!S.onboarded&&h!=="test"&&h!=="cuenta"&&h!=="admin")h="bienvenida";
   if(h==="admin"&&!amAdmin)h="plan";
   if(S.onboarded&&h==="bienvenida")h="inicio";
   document.body.classList.toggle("onboarding",!S.onboarded);
-  if(h==="test")renderTestView();VIEWS.forEach(function(v){$("v-"+v).hidden=v!==h;});Array.prototype.forEach.call($("tabs").children,function(a){if(a.getAttribute("href")==="#"+h)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});if(h==="gramatica"){renderGlist();renderLesson();}if(h==="practica")renderPractice();if(h==="cuenta")renderAccount();if(h==="admin")renderAdmin();if(h==="plan")renderPlan();if(h==="inicio")renderHome();}
+  if(h==="test")renderTestView();VIEWS.forEach(function(v){$("v-"+v).hidden=v!==h;});Array.prototype.forEach.call($("tabs").children,function(a){if(a.getAttribute("href")==="#"+h)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});if(h==="gramatica"){renderGlist();renderLesson();}if(h==="practica")renderPractice();if(h==="cuenta")renderAccount();if(h==="admin")renderAdmin();if(h==="plan")renderPlan();if(h==="inicio")renderHome();if(h==="simulacro")renderMock();}
 window.addEventListener("hashchange",function(){route();window.scrollTo(0,0);});
 
 
@@ -1091,7 +1199,7 @@ function initLeafFall(){
   leaves=initLeaves({
     message:leafMessage,
     enabled:function(){return S.leaves!==false;},
-    canFall:function(){var h=(location.hash||"#inicio").slice(1);return S.onboarded&&h!=="test"&&!(h==="practica"&&S.pmode==="control");},
+    canFall:function(){var h=(location.hash||"#inicio").slice(1);return S.onboarded&&h!=="test"&&h!=="simulacro"&&!(h==="practica"&&S.pmode==="control");},
     onOpen:function(m){track("leaf",{title:m.title.slice(0,40)});}
   });
   var cb=$("leaves-on");if(cb){cb.checked=S.leaves!==false;cb.addEventListener("change",function(){S.leaves=cb.checked;save();});}
@@ -1103,7 +1211,7 @@ var askCtl=null;
 function initAskBar(){
   var form=$("askbar"),inp=$("askq"),pop=$("askpop");if(!form)return;
   inp.placeholder=innerWidth<600?"Pregúntale una duda al tutor…":"Pregúntale al tutor: "+(LANG.code==="en"?"«¿cuándo uso since y for?»":"«¿cuándo uso passé composé o imparfait?»");
-  function syncVis(){var h=(location.hash||"#inicio").slice(1);form.hidden=!S.onboarded||h==="conversacion";if(form.hidden)pop.hidden=true;}
+  function syncVis(){var h=(location.hash||"#inicio").slice(1);form.hidden=!S.onboarded||h==="conversacion"||h==="simulacro";if(form.hidden)pop.hidden=true;}
   window.addEventListener("hashchange",syncVis);syncVis();
   $("askclose").addEventListener("click",function(){pop.hidden=true;if(askCtl)askCtl.abort();});
   form.addEventListener("submit",function(e){
