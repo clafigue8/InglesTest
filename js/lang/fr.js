@@ -294,7 +294,7 @@ export const LANG={
  exam:"DELF y DALF",examShort:"DELF",words:"mots",
  essayPlaceholder:"Commence à écrire ici...",chatPlaceholder:"Écris en français...",
  vocabLevel:"A1",
- startUnit:{"A1":1,"A1+":2,"A2":4,"A2+":5,"B1":8,"B1+":9,"B2":12,"B2+":13,"C1":15,"C1+":16,"C2":16},
+ planV:1,startUnit:{"A1":1,"A1+":2,"A2":4,"A2+":5,"B1":8,"B1+":9,"B2":12,"B2+":13,"C1":15,"C1+":16,"C2":16},
  startText:"El plan empieza por las bases: el presente, los artículos y las primeras frases.",
  levelText:{"A1":"Nivel inicial. Entiendes palabras y frases muy básicas. Empieza por la unidad 1 y dedica tiempo a las tarjetas y a los dictados.",
   "A1+":"Inicial alto. Ya conoces lo más básico: repasa el presente y avanza hacia el passé composé.",

@@ -64,6 +64,6 @@ export const FACTS = {
   ["tip","Never use the conditional after «si»: «si j'avais le temps», not «si j'aurais»."],
   ["tip","French has no «do» auxiliary: «Tu parles anglais ?» or «Est-ce que tu parles anglais ?»."],
   ["tip","Watch French series with French subtitles: it links the sounds to the spelling."],
-  ["tip","Reviewing just before you forget is the most efficient way to memorise — that's why your mistakes come back in Practice."]
+  ["tip","Reviewing just before you forget is the most efficient way to memorize — that's why your mistakes come back in Practice."]
  ]
 };

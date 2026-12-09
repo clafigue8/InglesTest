@@ -136,7 +136,7 @@ export const LANG={
  grammarIntro:"16 topics explained in English, with examples, the typical English speaker's mistake, exercises and sentences to write yourself.",
  exam:"DELF y DALF",examShort:"DELF",words:"mots",
  essayPlaceholder:"Commence à écrire ici...",chatPlaceholder:"Écris en français...",
- vocabLevel:"A1",startUnit:FR.LANG.startUnit,
+ vocabLevel:"A1",startUnit:FR.LANG.startUnit,planV:1,
  startText:"The plan starts with the basics: the present tense, articles and your first sentences.",
  levelText:{"A1":"Beginner. You understand very basic words and phrases. Start at unit 1 and spend time on the flashcards and dictations.",
   "A1+":"High beginner. You know the very basics: review the present tense and move on to the passé composé.",

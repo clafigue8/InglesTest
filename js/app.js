@@ -23,7 +23,20 @@ function switchLang(code){if(code===LANG_CODE)return;try{localStorage.setItem("l
   var u=new URL(location.href);u.searchParams.delete("lang");u.hash="";location.replace(u.toString());}
 var LS=LANG_CODE==="en"?"rutab2:v1":"rutab2:"+LANG_CODE+":v1";
 var S={xp:0,days:[],plan:{},level:null,grammar:{},cards:{},cat:"Todas",onboarded:false,startWeek:1,test:null,mode:"estandar",minutes:0,review:[],history:[],myCards:[],cardDir:"en-es"};
-try{var raw=localStorage.getItem(LS);if(raw){var o=JSON.parse(raw);for(var k in o)S[k]=o[k];if(o.onboarded===undefined&&(o.level||o.xp>0))S.onboarded=true;}}catch(e){}
+// El curso de inglés pasó de 16 a 24 unidades (fase A1–A2 al principio del plan): mueve el
+// progreso guardado con la numeración antigua para que cada tarea siga en su unidad.
+function migratePlan(o){
+  if(!o||!LANG.planV||(o.planV||1)>=LANG.planV)return o;
+  if(LANG_CODE==="en"){
+    var plan={};for(var k in (o.plan||{})){var m=/^(\d+)-(\d+)$/.exec(k);plan[m?(Number(m[1])+2)+"-"+m[2]:k]=o.plan[k];}o.plan=plan;
+    if(o.openWeek){var mo=/^(\d+)-(\d+)$/.exec(o.openWeek);if(mo)o.openWeek=(Number(mo[1])+2)+"-"+mo[2];}
+    if(o.onboarded&&o.startWeek)o.startWeek+=8;
+    if(o.prompt!=null)o.prompt+=3;
+  }
+  o.planV=LANG.planV;return o;
+}
+try{var raw=localStorage.getItem(LS);if(raw){var o0=JSON.parse(raw),v0=o0.planV,o=migratePlan(o0);if(o.planV!==v0)localStorage.setItem(LS,JSON.stringify(o));for(var k in o)S[k]=o[k];if(o.onboarded===undefined&&(o.level||o.xp>0))S.onboarded=true;}}catch(e){}
+if(LANG.planV)S.planV=LANG.planV;
 function save(){S.updatedAt=Date.now();try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}queueSync();}
 function $(id){return document.getElementById(id);}
 function el(tag,attrs,kids){var n=document.createElement(tag);if(attrs)for(var a in attrs){if(a==="text")n.textContent=attrs[a];else if(a==="cls")n.className=attrs[a];else if(a.slice(0,2)==="on")n.addEventListener(a.slice(2),attrs[a]);else n.setAttribute(a,attrs[a]);}(kids||[]).forEach(function(c){if(c!=null)n.appendChild(typeof c==="string"?document.createTextNode(c):c);});return n;}
@@ -743,9 +756,12 @@ function renderReading(box){
 }
 
 /* ---------- Grammar ---------- */
+// Los temas se muestran por nivel (A1 → C1), aunque en la lista G estén en otro orden.
+var LV_ORDER=["A1","A2","B1","B2","C1","C2"];
+var GORDER=G.map(function(g,i){return i;}).sort(function(a,b){return (LV_ORDER.indexOf(G[a].l)-LV_ORDER.indexOf(G[b].l))||(a-b);});
 function renderGlist(){
-  var box=$("glist");box.innerHTML="";var sel=S.gsel||0;
-  G.forEach(function(g,i){
+  var box=$("glist");box.innerHTML="";var sel=S.gsel!=null?S.gsel:GORDER[0];
+  GORDER.forEach(function(i){var g=G[i];
     var sc=S.grammar[i];
     var b=el("button",{cls:"gcard",type:"button","aria-pressed":String(i===sel)},[el("span",{},[el("span",{cls:"chip"+(g.l==="B2"?" b2":""),text:g.l})]),el("b",{text:g.t}),el("span",{cls:"score",text:sc!=null?"Mejor resultado: "+sc+"/4":"Sin hacer"})]);
     b.addEventListener("click",function(){S.gsel=i;save();renderGlist();renderLesson();$("lesson").scrollIntoView({block:"start",behavior:"smooth"});});
@@ -753,9 +769,9 @@ function renderGlist(){
   });
 }
 function renderLesson(){
-  var i=S.gsel||0,g=G[i],box=$("lesson");box.innerHTML="";
+  var i=S.gsel!=null&&G[S.gsel]?S.gsel:GORDER[0],g=G[i],box=$("lesson");box.innerHTML="";
   var gh=el("h2",{text:g.t}),ruleP=el("p",{cls:"rule",text:g.rule});
-  box.appendChild(el("div",{style:"display:grid;gap:6px"},[el("span",{cls:"label",text:"Tema "+(i+1)+" · "+g.l}),gh]));
+  box.appendChild(el("div",{style:"display:grid;gap:6px"},[el("span",{cls:"label",text:"Tema "+(GORDER.indexOf(i)+1)+" · "+g.l}),gh]));
   box.appendChild(ruleP);foldAfter(gh,ruleP,"Ver la explicación del tema");
   var ex=el("div",{cls:"ex"});g.ex.forEach(function(e){ex.appendChild(el("span",{text:e}));});box.appendChild(ex);
   box.appendChild(el("p",{cls:"trap",text:g.trap}));
@@ -796,13 +812,14 @@ function renderLesson(){
   }
   var row=el("div",{cls:"row"},[scoreEl]);
   row.appendChild(el("button",{cls:"btn ghost",type:"button",text:"Reintentar",onclick:renderLesson}));
-  if(i<G.length-1)row.appendChild(el("button",{cls:"btn",type:"button",text:"Siguiente tema",onclick:function(){S.gsel=i+1;save();renderGlist();renderLesson();}}));
+  var nx=GORDER[GORDER.indexOf(i)+1];
+  if(nx!=null)row.appendChild(el("button",{cls:"btn",type:"button",text:"Siguiente tema",onclick:function(){S.gsel=nx;save();renderGlist();renderLesson();}}));
   box.appendChild(row);
 }
 
 /* ---------- Vocabulary ---------- */
 // Mazo: tarjetas base (V, clave = índice), por niveles (V2, "x"+i) y las del estudiante ("m"+id).
-var EXTRA_CATS=V2.map(function(v){return v[0];}).filter(function(c,i,a){return a.indexOf(c)===i;}).concat(["Mis palabras"]);
+var EXTRA_CATS=V2.map(function(v){return v[0];}).filter(function(c,i,a){return a.indexOf(c)===i;}).sort(function(a,b){var la=LV_ORDER.indexOf(a.slice(0,2)),lb=LV_ORDER.indexOf(b.slice(0,2));return la<0||lb<0?0:la-lb;}).concat(["Mis palabras"]);
 function deck(){
   var d=[];
   V.forEach(function(v,i){d.push({key:String(i),cat:v[0],en:v[1],es:v[2],eg:v[3]});});

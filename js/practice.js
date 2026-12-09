@@ -8,6 +8,29 @@ const CONTRACTIONS = [
   [/n't\b/g, " not"], [/'m\b/g, " am"], [/'re\b/g, " are"], [/'ve\b/g, " have"], [/'ll\b/g, " will"],
 ];
 
+// Ortografía británica → americana. Se aplica a la respuesta y a las aceptadas, así que
+// «colour» y «color» cuentan igual. El curso enseña inglés americano, pero no castiga la otra.
+const UK_US = {
+  colour: "color", colours: "colors", favourite: "favorite", favourites: "favorites", favour: "favor",
+  honour: "honor", humour: "humor", labour: "labor", neighbour: "neighbor", neighbours: "neighbors",
+  neighbourhood: "neighborhood", neighbourhoods: "neighborhoods", behaviour: "behavior", flavour: "flavor",
+  centre: "center", centres: "centers", theatre: "theater", theatres: "theaters", metre: "meter",
+  metres: "meters", litre: "liter", litres: "liters", programme: "program", programmes: "programs",
+  grey: "gray", jewellery: "jewelry", catalogue: "catalog", dialogue: "dialog", defence: "defense",
+  licence: "license", offence: "offense", cheque: "check", tyre: "tire", tyres: "tires", mum: "mom",
+  learnt: "learned", dreamt: "dreamed", spelt: "spelled", burnt: "burned", whilst: "while", amongst: "among",
+  enrol: "enroll", sceptic: "skeptic", sceptics: "skeptics", sceptical: "skeptical", plough: "plow", aeroplane: "airplane", moustache: "mustache", pyjamas: "pajamas", fulfil: "fulfill", practise: "practice", practised: "practiced", practising: "practicing",
+};
+for (const [uk, us] of [["travel", "traveled"], ["cancel", "canceled"], ["model", "modeled"], ["label", "labeled"]]) {
+  const b = uk + "l";
+  UK_US[b + "ed"] = us; UK_US[b + "ing"] = us.replace(/ed$/, "ing"); UK_US[b + "er"] = us.replace(/ed$/, "er"); UK_US[b + "ers"] = us.replace(/ed$/, "ers");
+}
+for (const root of ["realis", "organis", "recognis", "apologis", "memoris", "criticis", "summaris", "prioritis", "minimis", "maximis", "emphasis", "specialis", "personalis", "familiaris", "socialis", "visualis", "analys", "paralys"]) {
+  const us = root.replace(/s$/, "z");
+  for (const end of ["e", "es", "ed", "ing", "ation", "ations"]) UK_US[root + end] = us + end;
+}
+const usSpelling = (t) => t.replace(/[a-z]+/g, (w) => UK_US[w] || w);
+
 let LANG = "en";
 /** Idioma de las respuestas: "en" desarrolla contracciones; "fr" acepta respuestas sin tildes. */
 export function setLang(code) { LANG = code || "en"; }
@@ -17,7 +40,7 @@ const stripAccents = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").r
 /** Minúsculas, sin puntuación ni guiones, con contracciones desarrolladas (inglés) o sin tildes (francés). */
 export function normalize(s, keepAccents = false) {
   let t = String(s || "").toLowerCase().replace(/[’‘`´]/g, "'");
-  if (LANG === "en") for (const [re, rep] of CONTRACTIONS) t = t.replace(re, rep);
+  if (LANG === "en") { for (const [re, rep] of CONTRACTIONS) t = t.replace(re, rep); t = usSpelling(t); }
   if (LANG !== "en" && !keepAccents) t = stripAccents(t);
   t = t.replace(/[.,!?;:"“”«»()¿¡]/g, " ").replace(/\s-\s|-/g, " ").replace(/\s+/g, " ").trim();
   return t;
