@@ -1,6 +1,6 @@
 # Learningall
 
-Sitio web estático para aprender idiomas por los niveles del Marco Común Europeo (MCER). Hoy incluye inglés (del B1 al C1, con un test que mide de A1 a C2); el francés está en preparación.
+Sitio web estático para aprender idiomas por los niveles del Marco Común Europeo (MCER). Incluye dos cursos: **inglés** (del B1 al C1) y **francés** (del A1 al B2), los dos con un test que mide de A1 a C2. El estudiante elige idioma en la bienvenida o en la cabecera, y cada idioma guarda su propio progreso.
 
 ## Qué incluye
 
@@ -18,6 +18,14 @@ Sitio web estático para aprender idiomas por los niveles del Marco Común Europ
 | **Administración** (opcional) | Solo para administradores: lista de usuarios con nivel, horas, avance del plan y última conexión, y el registro de actividad de cada uno. |
 
 XP, racha, horas, errores, controles y progreso se guardan en el `localStorage` del navegador. Si activas las cuentas (ver abajo), además se guardan en la nube y el estudiante puede seguir desde cualquier dispositivo.
+
+## Idiomas
+
+- El contenido de cada idioma está en `js/lang/en.js` y `js/lang/fr.js`, con el mismo formato (plan, gramática, frases, tarjetas, test, redacciones, situaciones y recursos).
+- El idioma se elige con el selector o con `?lang=fr` en la dirección; se recuerda en el navegador.
+- El progreso es independiente por idioma, también en la cuenta (`users/{uid}/progress/en` y `.../fr`).
+- En francés, las frases escritas se aceptan aunque falten tildes, pero el sitio muestra la versión correcta.
+- Para añadir otro idioma: copia `js/lang/fr.js`, traduce el contenido y añádelo a `LANGS` en `js/app.js`.
 
 ## Ritmo estándar e intensivo
 

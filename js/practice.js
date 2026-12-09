@@ -8,19 +8,35 @@ const CONTRACTIONS = [
   [/n't\b/g, " not"], [/'m\b/g, " am"], [/'re\b/g, " are"], [/'ve\b/g, " have"], [/'ll\b/g, " will"],
 ];
 
-/** Minúsculas, sin puntuación, con contracciones desarrolladas. */
-export function normalize(s) {
+let LANG = "en";
+/** Idioma de las respuestas: "en" desarrolla contracciones; "fr" acepta respuestas sin tildes. */
+export function setLang(code) { LANG = code || "en"; }
+
+const stripAccents = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/g, "oe").replace(/æ/g, "ae");
+
+/** Minúsculas, sin puntuación ni guiones, con contracciones desarrolladas (inglés) o sin tildes (francés). */
+export function normalize(s, keepAccents = false) {
   let t = String(s || "").toLowerCase().replace(/[’‘`´]/g, "'");
-  for (const [re, rep] of CONTRACTIONS) t = t.replace(re, rep);
-  t = t.replace(/[.,!?;:"“”«»()¿¡]/g, " ").replace(/\s+/g, " ").trim();
+  if (LANG === "en") for (const [re, rep] of CONTRACTIONS) t = t.replace(re, rep);
+  if (LANG !== "en" && !keepAccents) t = stripAccents(t);
+  t = t.replace(/[.,!?;:"“”«»()¿¡]/g, " ").replace(/\s-\s|-/g, " ").replace(/\s+/g, " ").trim();
   return t;
+}
+
+/** En francés: la respuesta se acepta sin tildes, pero devuelve la versión correcta si faltaba alguna. */
+export function accentHint(answer, accepted) {
+  if (LANG === "en") return null;
+  const got = normalize(answer, true);
+  if (accepted.some((a) => normalize(a, true) === got)) return null;
+  const m = accepted.find((a) => normalize(a) === normalize(answer));
+  return m || null;
 }
 
 /** Variantes de una frase para 'd (would/had), que es ambiguo. */
 function variants(s) {
   let out = [normalize(s)];
   // Cada 'd puede ser would o had por separado («If I'd known, I'd have told you»). Máximo 4 apariciones.
-  for (let k = 0; k < 4 && out.some((x) => /'d\b/.test(x)); k++) {
+  for (let k = 0; LANG === "en" && k < 4 && out.some((x) => /'d\b/.test(x)); k++) {
     out = out.flatMap((x) => (/'d\b/.test(x) ? [x.replace(/'d\b/, " would"), x.replace(/'d\b/, " had")] : [x]));
   }
   return out.map((x) => x.replace(/\s+/g, " ").trim());

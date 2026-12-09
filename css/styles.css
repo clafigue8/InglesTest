@@ -460,3 +460,11 @@ h1 .brand:focus-visible{outline:3px solid var(--accent);outline-offset:4px;borde
 @media (max-width:600px){.ruler-legend{display:none}}
 /* Fondo de collage: un velo suave para que no compita con el texto */
 .bg-art{object-position:center 25%}
+
+/* Selector de idioma */
+.langsw{display:inline-flex;gap:4px;padding:3px;border-radius:999px;background:var(--solid);border:1.5px solid var(--line);margin-top:8px;width:max-content}
+.langsw button{border:0;background:none;font:inherit;font-weight:800;font-size:.85rem;color:var(--muted);padding:5px 12px;border-radius:999px;cursor:pointer}
+.langsw button[aria-pressed="true"]{background:var(--iri);color:var(--on-iri)}
+.langsw.big{margin-top:0}
+.langsw.big button{font-size:1rem;padding:8px 18px}
+body.onboarding header .langsw{display:none}
