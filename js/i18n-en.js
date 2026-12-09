@@ -13,6 +13,15 @@ export const EN = {
   "¿Qué idioma quieres aprender?": "Which language do you want to learn?", "Inglés": "English", "Francés": "French", "Español": "English",
   "Learningall · Método de estudio de idiomas por niveles del MCER. Las horas por nivel son estimaciones orientativas.": "Learningall · A language study method based on CEFR levels. Hours per level are rough estimates.",
   "← Volver": "← Back",
+  "Voz para escuchar": "Listening voice", "Se usa en las lecturas, los dictados y las tarjetas. «Automática» elige la voz más natural que tenga tu dispositivo.": "Used in readings, dictations and cards. “Automatic” picks the most natural voice on your device.",
+  "▶ Probar": "▶ Try it", "Automática": "Automatic", "Este dispositivo tiene 1 voz para este idioma.": "This device has 1 voice for this language.",
+  "Este dispositivo tiene ": "This device has ", " voces para este idioma. Las marcadas con ★ suenan más naturales.": " voices for this language. Those marked ★ sound more natural.",
+  "No se encontraron voces para este idioma en este dispositivo.": "No voices for this language were found on this device.",
+  "¿Suena robótica? Cómo conseguir voces más naturales": "Sounds robotic? How to get more natural voices",
+  "iPhone o iPad: Ajustes → Accesibilidad → Contenido leído → Voces, y descarga una voz «Mejorada» o «Premium».": "iPhone or iPad: Settings → Accessibility → Spoken Content → Voices, and download an “Enhanced” or “Premium” voice.",
+  "Android: instala o actualiza «Servicios de voz de Google» desde Play Store.": "Android: install or update “Speech Services by Google” from the Play Store.",
+  "Windows: abre la web en Microsoft Edge, que trae voces «Natural».": "Windows: open the site in Microsoft Edge, which includes “Natural” voices.",
+  "Mac: Ajustes del Sistema → Accesibilidad → Contenido leído, y descarga una voz «Mejorada».": "Mac: System Settings → Accessibility → Spoken Content, and download an “Enhanced” voice.",
 
   // Bienvenida
   "Bienvenida": "Welcome", "Primero, descubramos tu nivel real": "First, let's find your real level",

@@ -60,8 +60,33 @@ function streak(){var c=0,d=new Date();function k(){return d.getFullYear()+"-"+(
 function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
 
 /* ---------- Speech ---------- */
+// Voces: el navegador trae varias; elegimos la más natural del idioma del curso (o la que el estudiante fije en Ajustes).
+var NOVELTY=/^(albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|eddy|flo|fred|good news|grandma|grandpa|hysterical|jester|junior|kathy|organ|pipe organ|ralph|reed|rocko|sandy|shelley|superstar|trinoids|whisper|wobble|zarvox)\b/i;
+function langVoices(){
+  var vs=[];try{vs=speechSynthesis.getVoices()||[];}catch(e){}
+  var base=LANG.speech.slice(0,2).toLowerCase();
+  return vs.filter(function(v){return v.lang&&v.lang.replace("_","-").toLowerCase().indexOf(base)===0&&!NOVELTY.test(v.name);});
+}
+function voiceScore(v){
+  var n=v.name,sc=0;
+  if(/natural|neural/i.test(n))sc+=60;
+  if(/enhanced|premium|mejorad|amélior/i.test(n))sc+=45;
+  if(/online/i.test(n))sc+=30;
+  if(/google/i.test(n))sc+=25;
+  if(/siri|samantha|ava|allison|evan|zoe|nicky|daniel|amélie|amelie|audrey|thomas|aurélie/i.test(n))sc+=10;
+  if(/compact|espeak|eloquence/i.test(n))sc-=40;
+  if(v.lang.replace("_","-").toLowerCase()===LANG.speech.toLowerCase())sc+=15;
+  return sc;
+}
+function rankedVoices(){return langVoices().sort(function(a,b){return voiceScore(b)-voiceScore(a);});}
+function bestVoice(){
+  var vs=rankedVoices();
+  if(S.voice){for(var i=0;i<vs.length;i++)if(vs[i].voiceURI===S.voice)return vs[i];}
+  return vs[0]||null;
+}
+try{speechSynthesis.getVoices();}catch(e){}
 function speak(text,rate){
-  try{var u=new SpeechSynthesisUtterance(text);u.lang=LANG.speech;u.rate=rate||.95;speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}
+  try{var u=new SpeechSynthesisUtterance(text);var v=bestVoice();if(v){u.voice=v;u.lang=v.lang;}else u.lang=LANG.speech;u.rate=rate||.95;speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}
 }
 
 /* ---------- Plan ---------- */
@@ -994,6 +1019,20 @@ async function send(ev){
 
 /* ---------- Settings ---------- */
 function renderKeyState(){var has=!!getKey();$("keystate").textContent=has?"Clave guardada en este navegador. Modelo: "+MODEL+".":"Sin clave: la corrección de textos y el tutor están desactivados.";$("aiwarn").hidden=has;$("chatwarn").hidden=has;$("forget").hidden=!has;}
+function initVoicePicker(){
+  var sel=$("voicesel"),note=$("voicenote"),test=$("voicetest");if(!sel)return;
+  function fill(){
+    var vs=rankedVoices();sel.innerHTML="";
+    var best=vs[0];
+    sel.appendChild(el("option",{value:"",text:"Automática"+(best?" ("+best.name+")":"")}));
+    vs.forEach(function(v){var op=el("option",{value:v.voiceURI,text:v.name+(voiceScore(v)>=45?" ★":"")});if(S.voice===v.voiceURI)op.selected=true;sel.appendChild(op);});
+    note.textContent=vs.length?(vs.length===1?"Este dispositivo tiene 1 voz para este idioma.":"Este dispositivo tiene "+vs.length+" voces para este idioma. Las marcadas con ★ suenan más naturales."):"No se encontraron voces para este idioma en este dispositivo.";
+  }
+  fill();
+  try{speechSynthesis.addEventListener("voiceschanged",fill);}catch(e){}
+  sel.addEventListener("change",function(){S.voice=sel.value||null;save();});
+  test.addEventListener("click",function(){speak(LANG.code==="en"?"Hi! This is how I sound. Let's practice together.":"Bonjour ! Voilà ma voix. On pratique ensemble ?",.95);});
+}
 function initSettings(){
   $("keyform").addEventListener("submit",function(e){e.preventDefault();var v=$("apikey").value.trim();if(!v)return;setKey(v);$("apikey").value="";renderKeyState();});
   $("forget").addEventListener("click",function(){setKey("");renderKeyState();});
@@ -1273,6 +1312,7 @@ function initLeafFall(){
     canFall:function(){var h=(location.hash||"#inicio").slice(1);return S.onboarded&&h!=="test"&&h!=="simulacro"&&!(h==="practica"&&S.pmode==="control");},
     onOpen:function(m){track("leaf",{title:m.title.slice(0,40)});}
   });
+  initVoicePicker();
   var cb=$("leaves-on");if(cb){cb.checked=S.leaves!==false;cb.addEventListener("change",function(){S.leaves=cb.checked;save();});}
   var now=$("leaves-now");if(now)now.addEventListener("click",function(){S.leaves=true;if(cb)cb.checked=true;save();location.hash="#inicio";setTimeout(function(){leaves.dropNow();},300);});
 }

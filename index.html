@@ -215,6 +215,20 @@
       <p class="note">La clave se guarda solo en el almacenamiento local de este navegador y se envía únicamente a la API de Claude. No la uses en un ordenador compartido.</p>
     </form>
     <div class="panel" style="display:grid;gap:8px">
+      <h3>Voz para escuchar</h3>
+      <p class="note">Se usa en las lecturas, los dictados y las tarjetas. «Automática» elige la voz más natural que tenga tu dispositivo.</p>
+      <div class="row"><select id="voicesel" aria-label="Voz" style="flex:1 1 200px;min-width:0;max-width:100%;text-overflow:ellipsis"></select><button type="button" class="btn ghost" id="voicetest">▶ Probar</button></div>
+      <p class="note" id="voicenote"></p>
+      <details><summary class="note">¿Suena robótica? Cómo conseguir voces más naturales</summary>
+        <ul class="note" style="margin:6px 0 0;padding-left:18px;display:grid;gap:4px">
+          <li>iPhone o iPad: Ajustes → Accesibilidad → Contenido leído → Voces, y descarga una voz «Mejorada» o «Premium».</li>
+          <li>Android: instala o actualiza «Servicios de voz de Google» desde Play Store.</li>
+          <li>Windows: abre la web en Microsoft Edge, que trae voces «Natural».</li>
+          <li>Mac: Ajustes del Sistema → Accesibilidad → Contenido leído, y descarga una voz «Mejorada».</li>
+        </ul>
+      </details>
+    </div>
+    <div class="panel" style="display:grid;gap:8px">
       <h3>Hojitas con tips</h3>
       <label class="row" style="gap:10px;align-items:center"><input type="checkbox" id="leaves-on"> <span>Que caigan hojitas de vez en cuando con tips y datos curiosos</span></label>
       <div class="row"><button type="button" class="btn ghost" id="leaves-now">Que caiga una ahora</button></div>
