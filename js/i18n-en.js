@@ -210,6 +210,8 @@ export const EN = {
   "Pasos pequeños, todos los días.": "Small steps, every day.",
   "Sistema": "System",
   "Mi examen": "My exam",
+  "Hojitas con tips": "Leaves with tips", "Que caigan hojitas de vez en cuando con tips y datos curiosos": "Let little leaves fall now and then with tips and fun facts",
+  "Que caiga una ahora": "Drop one now", "Hojita con un mensaje": "Leaf with a message", "Tip del tema · ": "Topic tip · ", "Palabra · ": "Word · ", "¿Sabías que…?": "Did you know…?",
   "días": "days", "día": "day",
   "¿Tienes fecha de examen? Elige cuál y cuándo, y calculamos el ritmo que necesitas para llegar a tiempo.": "Do you have an exam date? Choose which exam and when, and we'll work out the pace you need to be ready in time.",
   "Examen": "Exam", "Nivel del examen": "Exam level", "Fecha del examen": "Exam date", "Fecha": "Date",

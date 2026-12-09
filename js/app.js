@@ -5,6 +5,8 @@ import * as cloud from "./cloud.js";
 import { initDecor, celebrate as burst, decorateTabs } from "./decor.js";
 import { ICONS, STICKERS } from "./icons.js";
 import * as M from "./motion.js";
+import { initLeaves } from "./leaves.js";
+import { FACTS } from "./lang/facts.js";
 function celebrate(t,n){burst(t,n);if(t&&t.getBoundingClientRect)M.flyToXP(t,STICKERS.star);}
 
 // Idioma del curso: ?lang=fr en la dirección o el último elegido (por defecto, "+LANG.lower+").
@@ -1074,6 +1076,28 @@ function initMotion(){
   document.querySelectorAll(".welcome .intro, .welcome .facts li span").forEach(function(n){M.lightUp(n);});
 }
 
+/* ---------- Hojitas que caen con tips y datos curiosos ---------- */
+function leafMessage(){
+  var h=(location.hash||"#inicio").slice(1);
+  if(h==="gramatica"&&G[S.gsel||0]&&Math.random()<0.7){var g=G[S.gsel||0];return{title:"Tip del tema · "+g.t,text:g.trap};}
+  if(h==="vocabulario"&&Math.random()<0.7){var all=V.concat(V2||[]),v=all[Math.floor(Math.random()*all.length)];return{title:"Palabra · "+v[1],text:v[2]+(v[3]?" — "+v[3]:"")};}
+  var list=FACTS[LANG.code]||FACTS.en,seen=S.factSeen||[],pool=list.map(function(f,i){return i;}).filter(function(i){return seen.indexOf(i)<0;});
+  if(!pool.length){seen=[];pool=list.map(function(f,i){return i;});}
+  var i=pool[Math.floor(Math.random()*pool.length)],f=list[i];seen.push(i);S.factSeen=seen;save();
+  return{title:f[0]==="tip"?"Tip":"¿Sabías que…?",text:f[1]};
+}
+var leaves=null;
+function initLeafFall(){
+  leaves=initLeaves({
+    message:leafMessage,
+    enabled:function(){return S.leaves!==false;},
+    canFall:function(){var h=(location.hash||"#inicio").slice(1);return S.onboarded&&h!=="test"&&!(h==="practica"&&S.pmode==="control");},
+    onOpen:function(m){track("leaf",{title:m.title.slice(0,40)});}
+  });
+  var cb=$("leaves-on");if(cb){cb.checked=S.leaves!==false;cb.addEventListener("change",function(){S.leaves=cb.checked;save();});}
+  var now=$("leaves-now");if(now)now.addEventListener("click",function(){S.leaves=true;if(cb)cb.checked=true;save();location.hash="#inicio";setTimeout(function(){leaves.dropNow();},300);});
+}
+
 /* ---------- Barra flotante: pregúntale al tutor ---------- */
 var askCtl=null;
 function initAskBar(){
@@ -1128,7 +1152,7 @@ $("composer").addEventListener("submit",send);
 
 langUI();
 initDecor();
-initMotion();initAskBar();
+initMotion();initAskBar();initLeafFall();
 foldStatic();
 $("welcome-start").addEventListener("click",startTest);
 $("welcome-skip").addEventListener("click",function(){chooseStart(1);});
