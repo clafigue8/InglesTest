@@ -276,7 +276,8 @@ a.btn{text-decoration:none;display:inline-block}
 .seg button span{font-size:.82rem;color:var(--muted)}
 .seg button[aria-pressed="true"]{background:var(--iri);color:var(--on-iri);border-color:transparent}
 .seg button[aria-pressed="true"] span{color:var(--on-iri);opacity:.85}
-.seg.tabs3{grid-template-columns:repeat(3,1fr)}
+.seg.tabs3{grid-template-columns:repeat(4,1fr)}
+@media (max-width:600px){.seg.tabs3{grid-template-columns:repeat(2,1fr)}}
 .seg.tabs3 button{text-align:center;font-weight:600;padding:10px 6px}
 .wtask{display:grid;gap:10px}
 .wlist{display:grid;gap:14px}
@@ -488,3 +489,11 @@ body:has(#askbar:not([hidden])){padding-bottom:86px}
 @keyframes askin{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
 @media (max-width:600px){.askbar .btn{padding:8px 12px}.askbar input{font-size:16px}}
 @media (prefers-reduced-motion:reduce){.askpop{animation:none}}
+
+/* Lecturas */
+.rlist{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.chip.sug{margin-left:6px;background:var(--good-soft);color:var(--good)}
+.rcard{display:grid;gap:12px}
+.rcard .back{justify-self:start;padding:6px 12px}
+.rcard .rtext{font-size:1.06rem;line-height:1.75;margin:0;padding:14px 16px;border-radius:14px;background:var(--solid);border:1px solid var(--line)}
+.opts.tf{grid-template-columns:repeat(2,minmax(0,160px))}

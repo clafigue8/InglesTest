@@ -174,3 +174,5 @@ export const LANG={
   "Después de la lluvia sale el sol.":"After the rain comes sunshine."
  })[q[1]] || q[1]])
 };
+
+export { READINGS } from "./read-fr.js";

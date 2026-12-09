@@ -325,3 +325,5 @@ export const LANG={
  tips:["Pon series en inglés con subtítulos en inglés, nunca en español.","Shadowing: repite en voz alta 2–3 minutos de audio imitando ritmo y entonación.","Aprende frases completas (collocations), no palabras sueltas.","Cambia el idioma del móvil y de tus redes sociales a inglés.","Cada domingo, escribe 5 frases sobre tu semana usando la gramática estudiada."],
  writeTool:["Write & Improve","https://writeandimprove.com/"]
 };
+
+export { READINGS } from "./read-en.js";

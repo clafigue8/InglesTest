@@ -348,3 +348,5 @@ export const LANG={
   ["Rêve grand, commence petit.","Sueña en grande, empieza en pequeño."],
   ["Après la pluie, le beau temps.","Después de la lluvia sale el sol."]]
 };
+
+export { READINGS } from "./read-fr.js";

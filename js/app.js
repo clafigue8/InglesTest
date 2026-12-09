@@ -15,7 +15,7 @@ var LANG_CODE=(function(){var ok=function(c){return LANGS.some(function(l){retur
 const L=await import("./lang/"+LANG_CODE+".js");
 var COURSE=LANGS.filter(function(l){return l.code===LANG_CODE;})[0],UI_LOCALE=COURSE.ui||"es";
 if(COURSE.ui){const I=await import("./i18n.js"),D=await import("./i18n-"+COURSE.ui+".js");I.startUI(COURSE.ui,D.EN);}
-var PHASES=L.PHASES,BANK=L.BANK,G=L.G,V=L.V,V2=L.V2,TR=L.TR,CATS=L.CATS,PROMPTS=L.PROMPTS,SCENES=L.SCENES,LANG=L.LANG;
+var READINGS=L.READINGS||[],PHASES=L.PHASES,BANK=L.BANK,G=L.G,V=L.V,V2=L.V2,TR=L.TR,CATS=L.CATS,PROMPTS=L.PROMPTS,SCENES=L.SCENES,LANG=L.LANG;
 X.setLang(LANG_CODE);
 function switchLang(code){if(code===LANG_CODE)return;try{localStorage.setItem("learningall:lang",code);}catch(e){}
   var u=new URL(location.href);u.searchParams.delete("lang");u.hash="";location.replace(u.toString());}
@@ -487,12 +487,70 @@ function renderWeekly(box){
 }
 
 /* ---------- Pestaña Práctica ---------- */
-var PMODES=[["repaso","Repaso de errores"],["dictado","Dictado"],["control","Control semanal"]];
+var PMODES=[["repaso","Repaso de errores"],["lectura","Lectura"],["dictado","Dictado"],["control","Control semanal"]];
 function renderPractice(){
   var seg=$("pmodes");seg.innerHTML="";var cur=S.pmode||"repaso";
   PMODES.forEach(function(m){var label=m[1]+(m[0]==="repaso"&&dueCount()?" ("+dueCount()+")":"");seg.appendChild(el("button",{type:"button","aria-pressed":String(cur===m[0]),text:label,onclick:function(){S.pmode=m[0];save();renderPractice();}}));});
   var box=$("practicebox");box.innerHTML="";
-  if(cur==="dictado")renderDictation(box);else if(cur==="control")renderWeekly(box);else renderReview(box);
+  if(cur==="lectura")renderReading(box);else if(cur==="dictado")renderDictation(box);else if(cur==="control")renderWeekly(box);else renderReview(box);
+}
+
+/* ---------- Lectura con verdadero/falso ---------- */
+function readingScore(r){S.readings=S.readings||{};return S.readings[r.id];}
+function suggestedReading(){
+  var lv=(S.level||"A1").slice(0,2),order=["A1","A2","B1","B2","C1","C2"],li=Math.max(0,order.indexOf(lv));
+  var todo=READINGS.filter(function(r){return readingScore(r)==null;});
+  todo.sort(function(a,b){return Math.abs(order.indexOf(a.lvl)-li)-Math.abs(order.indexOf(b.lvl)-li);});
+  return todo[0]||null;
+}
+function renderReading(box){
+  if(!READINGS.length){box.appendChild(el("p",{cls:"note",text:"Todavía no hay lecturas para este idioma."}));return;}
+  var r=READINGS.filter(function(x){return x.id===S.rsel;})[0];
+  if(!r){
+    var sug=suggestedReading();
+    box.appendChild(el("p",{cls:"note",text:"Lee el texto (o escúchalo) y responde verdadero o falso. Empieza por tu nivel y sube cuando aciertes 4/4."}));
+    var list=el("div",{cls:"rlist"});
+    READINGS.forEach(function(x){
+      var sc=readingScore(x),words=x.text.split(/\s+/).length;
+      list.appendChild(el("button",{cls:"gcard",type:"button",onclick:function(){S.rsel=x.id;save();renderPractice();}},[
+        el("span",{},[el("span",{cls:"chip"+(x.lvl==="B2"||x.lvl==="C1"?" b2":""),text:x.lvl})].concat(sug&&sug.id===x.id?[el("span",{cls:"chip sug",text:"Para ti"})]:[])),
+        el("b",{text:x.title}),
+        el("span",{cls:"score",text:(sc!=null?"Mejor resultado: "+sc+"/"+x.q.length:"Sin leer")+" · "+Math.max(1,Math.round(words/120))+" min"})]));
+    });
+    box.appendChild(list);return;
+  }
+  var card=el("div",{cls:"panel rcard"});
+  card.appendChild(el("button",{cls:"btn ghost back",type:"button",text:"← Todas las lecturas",onclick:function(){S.rsel=null;save();renderPractice();}}));
+  card.appendChild(el("span",{cls:"label",text:"Lectura · "+r.lvl}));
+  card.appendChild(el("h3",{text:r.title}));
+  card.appendChild(audioButtons(r.text));
+  card.appendChild(el("p",{cls:"rtext",text:r.text}));
+  var right=0,answered=0,scoreEl=el("p",{cls:"note",text:"Responde las "+r.q.length+" preguntas."});
+  r.q.forEach(function(q,qi){
+    var why=el("p",{cls:"why",hidden:""}),opts=el("div",{cls:"opts tf"});
+    [["Verdadero",true],["Falso",false]].forEach(function(o){
+      var b=el("button",{cls:"opt",type:"button",text:o[0]});
+      b.addEventListener("click",function(){
+        answered++;var ok=o[1]===q[1];logMin(0.3);
+        Array.prototype.forEach.call(opts.children,function(c){c.disabled=true;});
+        if(ok){right++;addXP(5);b.classList.add("right");celebrate(b,5);}else{b.classList.add("wrong");opts.children[o[1]?1:0].classList.add("right");}
+        why.textContent="En el texto: «"+q[2]+"»";why.hidden=false;
+        if(answered===r.q.length){
+          var best=readingScore(r);if(best==null||right>best)S.readings[r.id]=right;
+          logMin(Math.max(1,r.text.split(/\s+/).length/120));save();renderStats();track("reading",{id:r.id,level:r.lvl,score:right});
+          scoreEl.textContent="Resultado: "+right+"/"+r.q.length+". "+(right===r.q.length?"¡Perfecto!":"Vuelve a leer las frases marcadas.");scoreEl.style.fontWeight="600";
+          var nx=suggestedReading(),row=el("div",{cls:"row"});
+          if(nx)row.appendChild(el("button",{cls:"btn",type:"button",text:"Siguiente lectura",onclick:function(){S.rsel=nx.id;save();renderPractice();window.scrollTo(0,$("practicebox").offsetTop-80);}}));
+          row.appendChild(el("button",{cls:"btn ghost",type:"button",text:"Repetir la lectura",onclick:function(){renderPractice();}}));
+          scoreEl.after(row);
+        }
+      });
+      opts.appendChild(b);
+    });
+    card.appendChild(el("div",{cls:"q"},[el("p",{cls:"qtext",text:(qi+1)+". "+q[0]}),opts,why]));
+  });
+  card.appendChild(scoreEl);
+  box.appendChild(card);
 }
 
 /* ---------- Grammar ---------- */
