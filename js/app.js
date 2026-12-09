@@ -6,11 +6,13 @@ import { initDecor, celebrate, decorateTabs } from "./decor.js";
 import { ICONS } from "./icons.js";
 
 // Idioma del curso: ?lang=fr en la dirección o el último elegido (por defecto, "+LANG.lower+").
-var LANGS=[{code:"en",name:"Inglés"},{code:"fr",name:"Francés"}];
+var LANGS=[{code:"en",name:"Inglés"},{code:"fr",name:"Francés"},{code:"fe",name:"French (in English)",ui:"en"}];
 var LANG_CODE=(function(){var ok=function(c){return LANGS.some(function(l){return l.code===c;});};
   try{var q=new URLSearchParams(location.search).get("lang");if(ok(q)){localStorage.setItem("learningall:lang",q);return q;}
   var v=localStorage.getItem("learningall:lang");if(ok(v))return v;}catch(e){}return "en";})();
 const L=await import("./lang/"+LANG_CODE+".js");
+var COURSE=LANGS.filter(function(l){return l.code===LANG_CODE;})[0],UI_LOCALE=COURSE.ui||"es";
+if(COURSE.ui){const I=await import("./i18n.js"),D=await import("./i18n-"+COURSE.ui+".js");I.startUI(COURSE.ui,D.EN);}
 var PHASES=L.PHASES,BANK=L.BANK,G=L.G,V=L.V,V2=L.V2,TR=L.TR,CATS=L.CATS,PROMPTS=L.PROMPTS,SCENES=L.SCENES,LANG=L.LANG;
 X.setLang(LANG_CODE);
 function switchLang(code){if(code===LANG_CODE)return;try{localStorage.setItem("learningall:lang",code);}catch(e){}
@@ -314,7 +316,7 @@ function writeTask(opts){
     if(opts.allowOverride!==false)row.appendChild(el("button",{cls:"btn ghost",type:"button",text:"Mi frase también es correcta",onclick:function(){row.remove();out.appendChild(el("p",{cls:"note",text:"Anotada como correcta."}));opts.onChange&&opts.onChange(true);}}));
     if(opts.allowClaude&&getKey())row.appendChild(el("button",{cls:"btn ghost",type:"button",text:"Que la revise Claude",onclick:function(ev){
       ev.currentTarget.disabled=true;var msg=el("p",{cls:"note",text:"Revisando…"});out.appendChild(msg);
-      ask({messages:[{role:"user",content:"Un estudiante hispanohablante de "+LANG.lower+" debía traducir: «"+opts.prompt+"».\nRespuesta modelo: \""+opts.accepted[0]+"\"\nEl estudiante escribió: \""+a+"\"\n¿Es la frase del estudiante correcta y natural en "+LANG.lower+" con ese significado, aunque no sea idéntica a la modelo? Explica en español en una o dos frases."}],effort:"low",schema:TR_SCHEMA})
+      ask({messages:[{role:"user",content:"Un estudiante "+(LANG.learner||"hispanohablante")+" de "+LANG.lower+" debía traducir: «"+opts.prompt+"».\nRespuesta modelo: \""+opts.accepted[0]+"\"\nEl estudiante escribió: \""+a+"\"\n¿Es la frase del estudiante correcta y natural en "+LANG.lower+" con ese significado, aunque no sea idéntica a la modelo? Explica en "+(LANG.explainIn||"español")+" en una o dos frases."}],effort:"low",schema:TR_SCHEMA})
       .then(function(raw){var r=JSON.parse(raw);msg.textContent=(r.correcta?"Claude: es correcta. ":"Claude: no es correcta. ")+r.explicacion;if(r.correcta){row.remove();opts.onChange&&opts.onChange(true);}})
       .catch(function(e){msg.textContent=errorText(e&&e.code);});
     }}));
@@ -624,7 +626,7 @@ async function correct(){
   if(wc()<30){fb.innerHTML="";fb.appendChild(el("p",{cls:"note",text:"Escribe al menos 30 palabras para recibir una corrección útil."}));return;}
   var p=PROMPTS[curPrompt],btn=$("correct");btn.disabled=true;fb.innerHTML="";
   fb.appendChild(el("div",{cls:"panel"},[el("p",{cls:"note",text:"Corrigiendo… puede tardar hasta un minuto."})]));
-  var prompt="Eres un examinador experto de "+LANG.exam+". Un estudiante hispanohablante de "+LANG.lower+" (nivel estimado: "+(S.level||"desconocido")+") ha escrito este texto.\n\nTAREA ("+p[0]+", "+p[3]+" palabras): "+p[2]+"\n\nTEXTO DEL ESTUDIANTE:\n\"\"\"\n"+text+"\n\"\"\"\n\nEvalúalo. nivel: A2, B1, B1+, B2, B2+, C1, C1+ o C2. resumen: 2 frases en español. puntos: Contenido, Organizacion, Gramatica y Vocabulario de 1 a 5. errores: como máximo los 10 más importantes, con el fragmento exacto, la corrección y una explicación breve en español. texto_corregido: el texto completo corregido manteniendo el estilo del estudiante. mejoras_b2: 3 sugerencias en español para subir al siguiente nivel, con ejemplos en "+LANG.lower+".";
+  var prompt="Eres un examinador experto de "+LANG.exam+". Un estudiante "+(LANG.learner||"hispanohablante")+" de "+LANG.lower+" (nivel estimado: "+(S.level||"desconocido")+") ha escrito este texto.\n\nTAREA ("+p[0]+", "+p[3]+" palabras): "+p[2]+"\n\nTEXTO DEL ESTUDIANTE:\n\"\"\"\n"+text+"\n\"\"\"\n\nEvalúalo. nivel: A2, B1, B1+, B2, B2+, C1, C1+ o C2. resumen: 2 frases en "+(LANG.explainIn||"español")+". puntos: Contenido, Organizacion, Gramatica y Vocabulario de 1 a 5. errores: como máximo los 10 más importantes, con el fragmento exacto, la corrección y una explicación breve en "+(LANG.explainIn||"español")+". texto_corregido: el texto completo corregido manteniendo el estilo del estudiante. mejoras_b2: 3 sugerencias en "+(LANG.explainIn||"español")+" para subir al siguiente nivel, con ejemplos en "+LANG.lower+".";
   try{
     var raw=await ask({messages:[{role:"user",content:prompt}],effort:"medium",schema:FEEDBACK_SCHEMA});
     var fbr=JSON.parse(raw);renderFeedback(fbr);logMin(15);addXP(30);track("essay",{task:p[1],level:fbr.nivel,words:wc()});
@@ -704,7 +706,7 @@ function queueSync(){if(!syncReady)return;clearTimeout(syncTimer);syncTimer=setT
 function pushNow(){
   clearTimeout(syncTimer);syncTimer=null;if(!syncReady)return Promise.resolve();
   setSync("Guardando…");
-  return cloud.saveState(LANG_CODE,S,summary()).then(function(){setSync("Guardado en tu cuenta a las "+new Date().toLocaleTimeString("es", {hour:"2-digit",minute:"2-digit"}));})
+  return cloud.saveState(LANG_CODE,S,summary()).then(function(){setSync("Guardado en tu cuenta a las "+new Date().toLocaleTimeString(UI_LOCALE, {hour:"2-digit",minute:"2-digit"}));})
     .catch(function(){setSync("Sin conexión: se guardará cuando vuelva internet.");});
 }
 function setSync(m){syncMsg=m;var n=$("syncmsg");if(n)n.textContent=m;var h=$("acctbtn");if(h)h.title=m;}
@@ -804,7 +806,7 @@ function renderAccount(){
 
 /* ---------- Panel de administración ---------- */
 var EVENT_NAMES={visit:"Entró en el sitio",login:"Inició sesión",signup:"Creó su cuenta",logout:"Cerró sesión",test:"Test de nivel",start:"Eligió punto de partida",control:"Control semanal",grammar_quiz:"Ejercicios de gramática",sentence:"Frase escrita",dictation:"Dictado",review:"Repaso de error",essay:"Texto corregido",chat:"Mensaje al tutor",task:"Tarea del plan",mode:"Cambió de ritmo",hours_logged:"Registró horas fuera"};
-function fmtDate(d){return d?d.toLocaleDateString("es", {day:"2-digit",month:"short"})+" "+d.toLocaleTimeString("es", {hour:"2-digit",minute:"2-digit"}):"—";}
+function fmtDate(d){return d?d.toLocaleDateString(UI_LOCALE, {day:"2-digit",month:"short"})+" "+d.toLocaleTimeString(UI_LOCALE, {hour:"2-digit",minute:"2-digit"}):"—";}
 function eventText(e){
   var d=e.detail||{},parts=[];
   if(d.level)parts.push("nivel "+d.level);
@@ -903,7 +905,7 @@ var QUOTES=[
 ];
 function renderHome(){
   var now=new Date(),day=X.dayNumber();
-  $("home-date").textContent=now.toLocaleDateString("es",{weekday:"long",day:"numeric",month:"long"});
+  $("home-date").textContent=now.toLocaleDateString(UI_LOCALE,{weekday:"long",day:"numeric",month:"long"});
   var nm=cloudUser&&cloudUser.displayName?cloudUser.displayName.split(" ")[0]:"";
   var hr=now.getHours();$("home-hello").textContent=(hr<12?"Buenos días":hr<20?"Buenas tardes":"Buenas noches")+(nm?", "+nm:"");
   var QS=LANG.quotes||QUOTES,q=QS[((day%QS.length)+QS.length)%QS.length],qb=$("home-quote");qb.innerHTML="";
@@ -935,7 +937,7 @@ function langUI(){
   var gi=document.querySelector("#v-gramatica .intro");if(gi)gi.textContent=LANG.grammarIntro;
   $("essay").placeholder=LANG.essayPlaceholder;$("say").placeholder=LANG.chatPlaceholder;
   var nw=$("nw-en");if(nw){nw.placeholder=LANG.name+" (p. ej. "+V[0][1]+")";nw.setAttribute("aria-label","Palabra en "+LANG.lower);}
-  var aw=document.querySelector("#aiwarn a[target]");if(aw&&LANG.writeTool){aw.href=LANG.writeTool[1];aw.textContent=LANG.writeTool[0];}
+  var aw=document.querySelector("#aiwarn a[target]");if(aw&&LANG.writeTool){aw.href=LANG.writeTool[1];aw.textContent=LANG.writeTool[0];if(aw.nextSibling&&LANG.code!=="en")aw.nextSibling.textContent=".";}
   var res=document.querySelector("#v-recursos .res");if(res&&LANG.resources){res.innerHTML="";LANG.resources.forEach(function(r){res.appendChild(el("a",{href:r[1],target:"_blank",rel:"noopener"},[el("b",{text:r[0]}),el("span",{text:r[2]})]));});}
   var tips=document.querySelector("#v-recursos ul");if(tips&&LANG.tips){tips.innerHTML="";LANG.tips.forEach(function(t){tips.appendChild(el("li",{text:t}));});}
   if(LANG_CODE!=="en"){

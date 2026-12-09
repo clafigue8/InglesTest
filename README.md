@@ -25,6 +25,7 @@ XP, racha, horas, errores, controles y progreso se guardan en el `localStorage` 
 - El idioma se elige con el selector o con `?lang=fr` en la dirección; se recuerda en el navegador.
 - El progreso es independiente por idioma, también en la cuenta (`users/{uid}/progress/en` y `.../fr`).
 - En francés, las frases escritas se aceptan aunque falten tildes, pero el sitio muestra la versión correcta.
+- **French (in English)** (`js/lang/fe.js`, `?lang=fe`) es el curso de francés para angloparlantes: explicaciones, frases para traducir, tarjetas y errores típicos en inglés. Comparte con `fr.js` el test, las redacciones y las situaciones, que están en francés. Toda la interfaz se muestra en inglés con `js/i18n.js` y el diccionario `js/i18n-en.js`: si añades un texto nuevo en español, añade también su traducción ahí.
 - Para añadir otro idioma: copia `js/lang/fr.js`, traduce el contenido y añádelo a `LANGS` en `js/app.js`.
 
 ## Ritmo estándar e intensivo
