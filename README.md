@@ -138,3 +138,24 @@ node tests/rules.test.mjs     # con los emuladores en marcha: prueba las reglas 
 ```
 
 Con los emuladores en marcha, abre `http://localhost:8000/?emu=1` para probar las cuentas sin un proyecto real.
+
+## Audio natural
+
+Las lecturas, los dictados y las tarjetas suenan con una voz neuronal grabada de antemano
+([Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), licencia Apache 2.0; voces `af_heart` en inglés
+y `ff_siwis` en francés). Los archivos están en `assets/audio/<idioma>/` y la lista en `js/audio/<idioma>.js`.
+Si un texto no tiene grabación (por ejemplo, las respuestas del tutor), se usa la mejor voz del dispositivo.
+En Ajustes se puede elegir otra voz.
+
+Para regenerar el audio tras cambiar contenido (necesita `pip install kokoro-onnx soundfile`, ffmpeg y el
+modelo ONNX de `onnx-community/Kokoro-82M-v1.0-ONNX`; `voices.npz` se arma con
+`numpy.savez` a partir de `voices/af_heart.bin` y `voices/ff_siwis.bin`, cada uno con forma `(-1, 1, 256)` en float32):
+
+```
+node tools/audio-texts.mjs en > en.json
+python tools/gen-audio.py en en.json model.onnx voices.npz
+node tools/audio-texts.mjs fr > fr.json && node tools/audio-texts.mjs fe > fe.json
+python tools/gen-audio.py fr fr.json,fe.json model.onnx voices.npz
+```
+
+Solo se graban los textos nuevos; los que ya no se usan se borran.

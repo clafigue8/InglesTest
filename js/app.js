@@ -7,6 +7,7 @@ import { ICONS, STICKERS } from "./icons.js";
 import * as M from "./motion.js";
 import { initLeaves } from "./leaves.js";
 import { FACTS } from "./lang/facts.js";
+import * as AU from "./audio.js";
 function celebrate(t,n){burst(t,n);if(t&&t.getBoundingClientRect)M.flyToXP(t,STICKERS.star);}
 
 // Idioma del curso: ?lang=fr en la dirección o el último elegido (por defecto, "+LANG.lower+").
@@ -18,6 +19,7 @@ const L=await import("./lang/"+LANG_CODE+".js");
 var COURSE=LANGS.filter(function(l){return l.code===LANG_CODE;})[0],UI_LOCALE=COURSE.ui||"es";
 if(COURSE.ui){const I=await import("./i18n.js"),D=await import("./i18n-"+COURSE.ui+".js");I.startUI(COURSE.ui,D.EN);}
 var READINGS=L.READINGS||[],PHASES=L.PHASES,BANK=L.BANK,G=L.G,V=L.V,V2=L.V2,TR=L.TR,CATS=L.CATS,PROMPTS=L.PROMPTS,SCENES=L.SCENES,LANG=L.LANG;
+await AU.loadAudio(LANG.speech);
 X.setLang(LANG_CODE);
 function switchLang(code){if(code===LANG_CODE)return;try{localStorage.setItem("learningall:lang",code);}catch(e){}
   var u=new URL(location.href);u.searchParams.delete("lang");u.hash="";location.replace(u.toString());}
@@ -81,11 +83,24 @@ function voiceScore(v){
 function rankedVoices(){return langVoices().sort(function(a,b){return voiceScore(b)-voiceScore(a);});}
 function bestVoice(){
   var vs=rankedVoices();
-  if(S.voice){for(var i=0;i<vs.length;i++)if(vs[i].voiceURI===S.voice)return vs[i];}
+  if(S.voice&&S.voice!=="device"){for(var i=0;i<vs.length;i++)if(vs[i].voiceURI===S.voice)return vs[i];}
   return vs[0]||null;
 }
 try{speechSynthesis.getVoices();}catch(e){}
-function speak(text,rate){
+// Voz: grabación natural si existe (S.voice vacío = recomendado); si no, la mejor voz del dispositivo.
+function useRecorded(){return !S.voice;}
+function speak(text,rate){speakSeq([text],rate);}
+function speakSeq(texts,rate){
+  var list=texts.filter(Boolean);
+  if(useRecorded()&&list.length&&list.every(AU.hasAudio)){
+    try{speechSynthesis.cancel();}catch(e){}
+    AU.playRecorded(list,(rate||.95)<.8?0.75:1,function(rest){speakDevice(rest.join(" "),rate);});
+    return;
+  }
+  speakDevice(list.join(" "),rate);
+}
+function speakDevice(text,rate){
+  AU.stopAudio();
   try{var u=new SpeechSynthesisUtterance(text);var v=bestVoice();if(v){u.voice=v;u.lang=v.lang;}else u.lang=LANG.speech;u.rate=rate||.95;speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}
 }
 
@@ -920,7 +935,7 @@ function renderCard(){
     c.appendChild(el("div",{cls:"en",text:v.es}));
     var task=writeTask({prompt:v.es,accepted:[v.en],placeholder:"Escríbelo en "+LANG.lower+"…",allowOverride:true,
       onDone:function(ok){gradeCard(v,ok);c.appendChild(el("div",{cls:"eg",text:v.eg}));b.innerHTML="";
-        b.appendChild(el("button",{cls:"btn ghost",type:"button",text:"Escuchar",onclick:function(){speak(v.en+". "+v.eg);}}));
+        b.appendChild(el("button",{cls:"btn ghost",type:"button",text:"Escuchar",onclick:function(){speakSeq([v.en,v.eg]);}}));
         var nx=el("button",{cls:"btn",type:"button",text:"Siguiente",onclick:pickCard});b.appendChild(nx);nx.focus({preventScroll:true});},
       onChange:function(ok){if(ok){S.cards[v.key]={b:Math.min(5,box(v.key)+1)};save();renderBoxes();}}});
     c.appendChild(task);task.focusInput();
@@ -930,7 +945,7 @@ function renderCard(){
   c.appendChild(el("div",{cls:"en",text:v.en}));
   if(flipped){c.appendChild(el("div",{cls:"es",text:v.es}));if(v.eg)c.appendChild(el("div",{cls:"eg",text:v.eg}));}
   else c.appendChild(el("div",{cls:"note",text:"¿Qué significa? Dilo en voz alta y gira la tarjeta."}));
-  b.appendChild(el("button",{cls:"btn ghost",type:"button",text:"Escuchar",onclick:function(){speak(flipped&&v.eg?v.en+". "+v.eg:v.en);}}));
+  b.appendChild(el("button",{cls:"btn ghost",type:"button",text:"Escuchar",onclick:function(){speakSeq(flipped&&v.eg?[v.en,v.eg]:[v.en]);}}));
   if(!flipped)b.appendChild(el("button",{cls:"btn",type:"button",text:"Girar",onclick:function(){flipped=true;renderCard();}}));
   else{
     b.appendChild(el("button",{cls:"btn ghost",type:"button",text:"No la sabía",onclick:function(){gradeCard(v,false);pickCard();}}));
@@ -1024,14 +1039,19 @@ function initVoicePicker(){
   function fill(){
     var vs=rankedVoices();sel.innerHTML="";
     var best=vs[0];
-    sel.appendChild(el("option",{value:"",text:"Automática"+(best?" ("+best.name+")":"")}));
-    vs.forEach(function(v){var op=el("option",{value:v.voiceURI,text:v.name+(voiceScore(v)>=45?" ★":"")});if(S.voice===v.voiceURI)op.selected=true;sel.appendChild(op);});
+    sel.appendChild(el("option",{value:"",text:"Voz natural de Learningall (recomendada)"}));
+    var dv=el("option",{value:"device",text:"Del dispositivo: automática"+(best?" ("+best.name+")":"")});if(S.voice==="device")dv.selected=true;sel.appendChild(dv);
+    vs.forEach(function(v){var op=el("option",{value:v.voiceURI,text:"Del dispositivo: "+v.name+(voiceScore(v)>=45?" ★":"")});if(S.voice===v.voiceURI)op.selected=true;sel.appendChild(op);});
     note.textContent=vs.length?(vs.length===1?"Este dispositivo tiene 1 voz para este idioma.":"Este dispositivo tiene "+vs.length+" voces para este idioma. Las marcadas con ★ suenan más naturales."):"No se encontraron voces para este idioma en este dispositivo.";
   }
   fill();
   try{speechSynthesis.addEventListener("voiceschanged",fill);}catch(e){}
   sel.addEventListener("change",function(){S.voice=sel.value||null;save();});
-  test.addEventListener("click",function(){speak(LANG.code==="en"?"Hi! This is how I sound. Let's practice together.":"Bonjour ! Voilà ma voix. On pratique ensemble ?",.95);});
+  test.addEventListener("click",function(){
+    var t=(DICT[0]||{}).text||"";
+    if(!S.voice&&t&&AU.hasAudio(t)){AU.playRecorded([t],1,function(){speakDevice(t,.95);});return;}
+    speakDevice(LANG.code==="en"?"Hi! This is how I sound. Let's practice together.":"Bonjour ! Voilà ma voix. On pratique ensemble ?",.95);
+  });
 }
 function initSettings(){
   $("keyform").addEventListener("submit",function(e){e.preventDefault();var v=$("apikey").value.trim();if(!v)return;setKey(v);$("apikey").value="";renderKeyState();});
