@@ -210,3 +210,28 @@ export function weeksNeeded(hoursLeft, mode, loggedHours = 0) {
   const left = Math.max(0, hoursLeft - loggedHours);
   return Math.ceil(left / MODES[mode].hoursPerWeek);
 }
+
+/**
+ * Pronunciación: compara la frase objetivo con lo que entendió el reconocimiento de voz.
+ * Devuelve cada palabra original de la frase con ok=true/false y la proporción de palabras entendidas.
+ * Las palabras de más que oiga el reconocedor no restan (suele añadir muletillas o ruido).
+ */
+export function pronounceScore(target, heard) {
+  const words = String(target || "").split(/\s+/).filter(Boolean);
+  const tgt = [];
+  words.forEach((w, wi) => normalize(w).split(" ").filter(Boolean).forEach((t) => tgt.push({ t, wi })));
+  const a = normalize(heard).split(" ").filter(Boolean);
+  const L = Array.from({ length: tgt.length + 1 }, () => new Array(a.length + 1).fill(0));
+  for (let i = tgt.length - 1; i >= 0; i--)
+    for (let j = a.length - 1; j >= 0; j--)
+      L[i][j] = tgt[i].t === a[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const hit = new Array(tgt.length).fill(false);
+  for (let i = 0, j = 0; i < tgt.length && j < a.length;) {
+    if (tgt[i].t === a[j]) { hit[i] = true; i++; j++; }
+    else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++;
+  }
+  const ok = words.map(() => true);
+  tgt.forEach((x, i) => { if (!hit[i]) ok[x.wi] = false; });
+  const scored = words.map((w, i) => ({ w, ok: ok[i] })).filter((x) => normalize(x.w));
+  return { words: words.map((w, i) => ({ w, ok: ok[i] || !normalize(w) })), score: scored.length ? scored.filter((x) => x.ok).length / scored.length : 0 };
+}

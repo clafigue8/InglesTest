@@ -536,3 +536,9 @@ body:has(#askbar:not([hidden])){padding-bottom:86px}
 .seg.mkdur{grid-template-columns:repeat(4,1fr)}
 .seg.mkdur button{text-align:center;font-weight:700;padding:10px 6px}
 .boxes span.newcount{background:var(--accent-soft,#fde7f0);border-color:transparent}
+
+/* Pronunciación */
+.psent{font-size:1.25rem;line-height:1.8;margin:0;padding:12px 14px;border-radius:14px;background:var(--solid);border:1px solid var(--line)}
+.pw{border-radius:6px;padding:1px 2px}
+.pw.ok{color:var(--good)}
+.pw.bad{background:var(--bad-soft);color:var(--bad);cursor:pointer;text-decoration:underline dotted}

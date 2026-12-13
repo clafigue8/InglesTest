@@ -543,12 +543,12 @@ function renderWeekly(box){
 }
 
 /* ---------- Pestaña Práctica ---------- */
-var PMODES=[["repaso","Repaso de errores"],["lectura","Lectura"],["dictado","Dictado"],["control","Control semanal"]];
+var PMODES=[["repaso","Repaso de errores"],["lectura","Lectura"],["dictado","Dictado"],["pronuncia","Pronunciación"],["control","Control semanal"]];
 function renderPractice(){
   var seg=$("pmodes");seg.innerHTML="";var cur=S.pmode||"repaso";
   PMODES.forEach(function(m){var label=m[1]+(m[0]==="repaso"&&dueCount()?" ("+dueCount()+")":"");seg.appendChild(el("button",{type:"button","aria-pressed":String(cur===m[0]),text:label,onclick:function(){S.pmode=m[0];save();renderPractice();}}));});
   var box=$("practicebox");box.innerHTML="";
-  if(cur==="lectura")renderReading(box);else if(cur==="dictado")renderDictation(box);else if(cur==="control")renderWeekly(box);else renderReview(box);
+  if(cur==="lectura")renderReading(box);else if(cur==="dictado")renderDictation(box);else if(cur==="pronuncia")renderPronounce(box);else if(cur==="control")renderWeekly(box);else renderReview(box);
 }
 
 /* ---------- Mi examen: fecha, cuenta atrás y ritmo necesario ---------- */
@@ -773,8 +773,15 @@ function renderReading(box){
   card.appendChild(el("button",{cls:"btn ghost back",type:"button",text:"← Todas las lecturas",onclick:function(){S.rsel=null;save();renderPractice();}}));
   card.appendChild(el("span",{cls:"label",text:"Lectura · "+r.lvl}));
   card.appendChild(el("h3",{text:r.title}));
+  var listen=!!S.rlisten;
+  var mseg=el("div",{cls:"filters",role:"group","aria-label":"Modo de la lectura"});
+  [[false,"Leer y escuchar"],[true,"Solo escuchar"]].forEach(function(m){mseg.appendChild(el("button",{type:"button","aria-pressed":String(listen===m[0]),text:m[1],onclick:function(){S.rlisten=m[0];save();renderPractice();}}));});
+  card.appendChild(mseg);
+  if(listen)card.appendChild(el("p",{cls:"note",text:"Comprensión auditiva: escucha el texto (hasta dos veces) y responde sin leerlo. Al terminar verás el texto."}));
   card.appendChild(audioButtons(r.text));
-  card.appendChild(el("p",{cls:"rtext",text:r.text}));
+  var rtext=el("p",{cls:"rtext",text:r.text});
+  if(listen){rtext.hidden=true;var showT=el("button",{cls:"btn ghost",type:"button",text:"Mostrar el texto",onclick:function(){rtext.hidden=false;showT.remove();}});card.appendChild(showT);}
+  card.appendChild(rtext);
   var right=0,answered=0,scoreEl=el("p",{cls:"note",text:"Responde las "+r.q.length+" preguntas."});
   r.q.forEach(function(q,qi){
     var why=el("p",{cls:"why",hidden:""}),opts=el("div",{cls:"opts tf"});
@@ -787,7 +794,8 @@ function renderReading(box){
         why.textContent="En el texto: «"+q[2]+"»";why.hidden=false;
         if(answered===r.q.length){
           var best=readingScore(r);if(best==null||right>best)S.readings[r.id]=right;
-          logMin(Math.max(1,r.text.split(/\s+/).length/120));save();renderStats();track("reading",{id:r.id,level:r.lvl,score:right});
+          if(listen){S.listenDone=(S.listenDone||0)+1;rtext.hidden=false;if(typeof showT!=="undefined"&&showT.isConnected)showT.remove();}
+          logMin(Math.max(1,r.text.split(/\s+/).length/120));save();renderStats();track("reading",{id:r.id,level:r.lvl,score:right,listen:listen});
           scoreEl.textContent="Resultado: "+right+"/"+r.q.length+". "+(right===r.q.length?"¡Perfecto!":"Vuelve a leer las frases marcadas.");scoreEl.style.fontWeight="600";
           var nx=suggestedReading(),row=el("div",{cls:"row"});
           if(nx)row.appendChild(el("button",{cls:"btn",type:"button",text:"Siguiente lectura",onclick:function(){S.rsel=nx.id;save();renderPractice();window.scrollTo(0,$("practicebox").offsetTop-80);}}));
@@ -801,6 +809,65 @@ function renderReading(box){
   });
   card.appendChild(scoreEl);
   box.appendChild(card);
+}
+
+/* ---------- Pronunciación: dices una frase y el reconocimiento de voz marca qué palabras entendió ---------- */
+var pronCur=null;
+function pickPron(){
+  var base=S.dictLevel&&S.dictLevel!=="auto"?S.dictLevel:(S.level?S.level.slice(0,2):"A2");
+  var bi=ORDER.indexOf(base);
+  var pool=DICT.filter(function(d){var n=d.text.split(/\s+/).length;return n>=4&&n<=14&&Math.abs(ORDER.indexOf(d.lvl)-bi)<=1;});
+  if(!pool.length)pool=DICT;
+  var prev=pronCur;do{pronCur=pool[Math.floor(Math.random()*pool.length)];}while(pool.length>1&&pronCur===prev);
+}
+function renderPronounce(box){
+  if(!pronCur)pickPron();
+  var item=pronCur,SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  var panel=el("div",{cls:"panel",style:"display:grid;gap:12px"});
+  panel.appendChild(el("h3",{text:"Pronunciación"}));
+  panel.appendChild(el("p",{text:"Escucha la frase, pulsa «Decirla» y léela en voz alta. Las palabras que no se entiendan se marcan en rojo: tócalas para oírlas y vuelve a intentarlo."}));
+  panel.appendChild(el("span",{cls:"chip",text:"Frase de nivel "+item.lvl}));
+  var sent=el("p",{cls:"psent"});
+  function showWords(words){sent.innerHTML="";words.forEach(function(x,i){
+    var w=el("span",{cls:"pw"+(x==null?"":x.ok?" ok":" bad"),text:x?x.w:item.text.split(/\s+/)[i]});
+    if(x&&!x.ok){w.setAttribute("role","button");w.tabIndex=0;w.title="Escuchar";w.addEventListener("click",function(){speakDevice(x.w.replace(/[.,!?;:"“”«»()¿¡]/g,""),.8);});}
+    sent.appendChild(w);sent.appendChild(document.createTextNode(" "));});}
+  showWords(item.text.split(/\s+/).map(function(){return null;}));
+  panel.appendChild(sent);
+  panel.appendChild(audioButtons(item.text));
+  var out=el("div",{style:"display:grid;gap:8px"});
+  var next=el("button",{cls:"btn ghost",type:"button",text:"Otra frase",onclick:function(){pickPron();renderPractice();}});
+  if(!SR){
+    out.appendChild(el("p",{cls:"trap",text:"Tu navegador no puede reconocer la voz. Usa Chrome (computadora o Android), Edge o Safari en iPhone."}));
+    panel.appendChild(out);panel.appendChild(el("div",{cls:"row"},[next]));box.appendChild(panel);return;
+  }
+  var mic=el("button",{cls:"btn",type:"button",text:"🎤 Decirla"}),busy=false,cnt=el("span",{cls:"note",text:(S.pronDone||0)+" frases practicadas"});
+  mic.addEventListener("click",function(){
+    if(busy)return;busy=true;AU.stopAudio();try{speechSynthesis.cancel();}catch(e){}
+    var rec=new SR();rec.lang=LANG.recog;rec.interimResults=false;rec.continuous=false;rec.maxAlternatives=3;
+    mic.textContent="Te escucho…";out.innerHTML="";var got=false;
+    rec.onresult=function(e){got=true;
+      var alts=Array.prototype.map.call(e.results[0],function(a){return a.transcript;});
+      var best=null,heard="";alts.forEach(function(t){var r=X.pronounceScore(item.text,t);if(!best||r.score>best.score){best=r;heard=t;}});
+      showWords(best.words);var pct=Math.round(best.score*100);
+      S.pronDone=(S.pronDone||0)+1;cnt.textContent=S.pronDone+" frases practicadas";logMin(0.5);
+      var msg=pct>=90?"¡Excelente! Se entendió todo.":pct>=70?"¡Bien! Repite las palabras en rojo.":"Escúchala otra vez (prueba «Más lento») y repítela despacio.";
+      if(pct>=90){addXP(8);celebrate(mic,8);}else if(pct>=70)addXP(4);else addXP(0);
+      out.appendChild(el("p",{style:"font-weight:600"},[el("span",{text:pct+" % · "}),el("span",{text:msg})]));
+      out.appendChild(el("p",{cls:"note"},[el("span",{text:"Te entendí: "}),el("i",{text:"«"+heard+"»"})]));
+      track("pronounce",{level:item.lvl,score:pct});save();renderStats();
+    };
+    rec.onerror=function(e){
+      out.innerHTML="";
+      out.appendChild(el("p",{cls:"trap",text:e.error==="not-allowed"||e.error==="service-not-allowed"?"El navegador no tiene permiso para usar el micrófono. Actívalo en los ajustes del sitio y vuelve a intentarlo.":e.error==="no-speech"?"No te oí. Acércate al micrófono y vuelve a intentarlo.":"No se pudo reconocer la voz. Comprueba tu conexión a internet y vuelve a intentarlo."}));
+    };
+    rec.onend=function(){busy=false;mic.textContent="🎤 Decirla otra vez";if(!got&&!out.childNodes.length)out.appendChild(el("p",{cls:"note",text:"No te oí. Pulsa «Decirla» y habla después del aviso."}));};
+    try{rec.start();}catch(err){busy=false;mic.textContent="🎤 Decirla";}
+  });
+  panel.appendChild(el("div",{cls:"row"},[mic,next,cnt]));
+  panel.appendChild(out);
+  panel.appendChild(el("p",{cls:"note",text:"El reconocimiento de voz lo hace tu navegador (en Chrome, con los servidores de Google). Learningall no guarda tu voz."}));
+  box.appendChild(panel);
 }
 
 /* ---------- Grammar ---------- */
@@ -1397,6 +1464,17 @@ $("welcome-start").addEventListener("click",startTest);
 $("welcome-skip").addEventListener("click",function(){chooseStart(1);});
 initSettings();initMic();
 renderAcctBtn();renderAccount();
+// Sin conexión: registra el service worker y le pasa lo que ya cargó esta visita.
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){
+  var swGo=function(){
+    navigator.serviceWorker.register("sw.js").then(function(){return navigator.serviceWorker.ready;}).then(function(reg){
+      var urls=performance.getEntriesByType("resource").map(function(e){return e.name;}).filter(function(u){return !/firebase|googleapis\.com\/(?!css)|anthropic/.test(u)||/vendor\/firebase/.test(u);});
+      urls.push(location.href.split("#")[0]);
+      if(reg.active)reg.active.postMessage({cache:urls});
+    }).catch(function(){});
+  };
+  if(document.readyState==="complete")swGo();else window.addEventListener("load",swGo);
+}
 if(cloud.enabled)cloud.init(onUser).catch(function(){setSync("No se pudo conectar con el servidor de cuentas.");});
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden"&&syncTimer)pushNow();});
 if($("welcome-login"))$("welcome-login").addEventListener("click",function(){if(!cloudUser)authMode="entrar";location.hash="#cuenta";});
