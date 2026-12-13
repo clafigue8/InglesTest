@@ -39,7 +39,7 @@ function migratePlan(o){
 }
 try{var raw=localStorage.getItem(LS);if(raw){var o0=JSON.parse(raw),v0=o0.planV,o=migratePlan(o0);if(o.planV!==v0)localStorage.setItem(LS,JSON.stringify(o));for(var k in o)S[k]=o[k];if(o.onboarded===undefined&&(o.level||o.xp>0))S.onboarded=true;}}catch(e){}
 if(LANG.planV)S.planV=LANG.planV;
-function save(){S.updatedAt=Date.now();try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}queueSync();}
+function save(){S.updatedAt=Date.now();try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}queueSync();if(typeof renderSession==="function")renderSession();}
 function $(id){return document.getElementById(id);}
 function el(tag,attrs,kids){var n=document.createElement(tag);if(attrs)for(var a in attrs){if(a==="text")n.textContent=attrs[a];else if(a==="cls")n.className=attrs[a];else if(a.slice(0,2)==="on")n.addEventListener(a.slice(2),attrs[a]);else n.setAttribute(a,attrs[a]);}(kids||[]).forEach(function(c){if(c!=null)n.appendChild(typeof c==="string"?document.createTextNode(c):c);});return n;}
 /* ---------- Textos largos plegados tras un icono de librito con lápiz ---------- */
@@ -793,7 +793,7 @@ function renderReading(box){
         if(ok){right++;addXP(5);b.classList.add("right");celebrate(b,5);}else{b.classList.add("wrong");opts.children[o[1]?1:0].classList.add("right");}
         why.textContent="En el texto: «"+q[2]+"»";why.hidden=false;
         if(answered===r.q.length){
-          var best=readingScore(r);if(best==null||right>best)S.readings[r.id]=right;
+          var best=readingScore(r);if(best==null||right>best)S.readings[r.id]=right;S.readDone=(S.readDone||0)+1;
           if(listen){S.listenDone=(S.listenDone||0)+1;rtext.hidden=false;if(typeof showT!=="undefined"&&showT.isConnected)showT.remove();}
           logMin(Math.max(1,r.text.split(/\s+/).length/120));save();renderStats();track("reading",{id:r.id,level:r.lvl,score:right,listen:listen});
           scoreEl.textContent="Resultado: "+right+"/"+r.q.length+". "+(right===r.q.length?"¡Perfecto!":"Vuelve a leer las frases marcadas.");scoreEl.style.fontWeight="600";
@@ -906,7 +906,7 @@ function renderLesson(){
         answered++;if(tries===1){right++;addXP(10);}celebrate(b,6);
         Array.prototype.forEach.call(opts.children,function(c){c.disabled=true;});b.classList.add("right");
         why.textContent=q[2];why.hidden=false;
-        if(answered===g.q.length){track("grammar_quiz",{topic:g.t,score:right});var best=S.grammar[i];if(best==null||right>best)S.grammar[i]=right;save();renderGlist();scoreEl.textContent="Resultado: "+right+"/4 a la primera. "+(right===4?"¡Perfecto! Tema dominado.":"Repasa la explicación y vuelve a intentarlo.");scoreEl.style.fontWeight="600";
+        if(answered===g.q.length){track("grammar_quiz",{topic:g.t,score:right});var best=S.grammar[i];if(best==null||right>best)S.grammar[i]=right;S.gramDone=(S.gramDone||0)+1;save();renderGlist();scoreEl.textContent="Resultado: "+right+"/4 a la primera. "+(right===4?"¡Perfecto! Tema dominado.":"Repasa la explicación y vuelve a intentarlo.");scoreEl.style.fontWeight="600";
           if(right<4)scoreEl.after(el("button",{cls:"btn ghost",type:"button",text:"Repetir las preguntas",onclick:function(){renderLesson();}}));}
       });
       opts.appendChild(b);
@@ -1366,8 +1366,65 @@ function renderHome(){
   var qe=qb.querySelector(".q-en");if(qe)M.lightUp(qe);
 }
 
+/* ---------- Sesión de hoy: un recorrido de ~15 min que mezcla repaso, vocabulario, oído, voz y gramática ---------- */
+// Alternar habilidades en una misma sesión ayuda a recordar más que practicar cada una por separado.
+function curUnit(){var sw=startWeek(),tot=PHASES.length*4;for(var n=sw;n<=tot;n++){var w=weekInfo(n),t=unitTasks(w),d=S.plan[keyOfWeek(n)]||[];if(t.some(function(_,i){return !d[i];}))return n;}return Math.min(tot,sw);}
+var SESS_STEPS={
+  repaso:{label:"Repaso de errores",hint:"",go:function(){S.pmode="repaso";return "#practica";},done:function(x){return dueCount()<=Math.max(0,x.due-x.target)||dueCount()===0;}},
+  palabras:{label:"Palabras nuevas",go:function(){return "#vocabulario";},done:function(x){return newToday()-x.newAt>=x.target2||newToday()>=NEW_PER_DAY[modeKey()];}},
+  dictado:{label:"Dictado",go:function(){S.pmode="dictado";return "#practica";},done:function(x){return (S.dictDone||0)>x.dict;}},
+  pronuncia:{label:"Pronunciación",go:function(){S.pmode="pronuncia";return "#practica";},done:function(x){return (S.pronDone||0)>x.pron;}},
+  lectura:{label:"Lectura",go:function(){S.pmode="lectura";S.rsel=null;return "#practica";},done:function(x){return (S.readDone||0)>x.read;}},
+  gramatica:{label:"Gramática de tu unidad",go:function(){var w=weekInfo(curUnit());if(w&&w.g!=null)S.gsel=w.g;return "#gramatica";},done:function(x){return (S.gramDone||0)>x.gram;}}
+};
+function sessionToday(){return S.sess&&S.sess.day===today()?S.sess:null;}
+function newSession(){
+  var due=dueCount(),steps=[],x={due:due,target:Math.min(due,5),newAt:newToday(),dict:S.dictDone||0,pron:S.pronDone||0,read:S.readDone||0,gram:S.gramDone||0};
+  if(due)steps.push("repaso");
+  var left=NEW_PER_DAY[modeKey()]-newToday();x.target2=Math.min(10,Math.max(0,left));
+  if(x.target2>0)steps.push("palabras");
+  steps.push("dictado");
+  if(window.SpeechRecognition||window.webkitSpeechRecognition)steps.push("pronuncia");
+  steps.push(X.dayNumber()%2?"lectura":"gramatica");
+  S.sess={day:today(),steps:steps,x:x,fin:false};save();
+}
+function stepDone(k,x){return SESS_STEPS[k].done(x);}
+var STEP_VIEW={repaso:["practica","repaso"],palabras:["vocabulario"],dictado:["practica","dictado"],pronuncia:["practica","pronuncia"],lectura:["practica","lectura"],gramatica:["gramatica"]};
+function sessionState(){var ss=sessionToday();if(!ss)return null;var d=ss.steps.map(function(k){return stepDone(k,ss.x);});return{ss:ss,done:d,next:d.indexOf(false)};}
+function goStep(k){location.hash=SESS_STEPS[k].go();save();if(location.hash==="#practica")renderPractice();window.scrollTo(0,0);}
+function stepLabel(k,x){return SESS_STEPS[k].label+(k==="repaso"?" ("+x.target+")":k==="palabras"?" ("+x.target2+")":"");}
+var sessBusy=false;
+function renderSession(){if(sessBusy)return;sessBusy=true;try{renderSession_();}finally{sessBusy=false;}}
+function renderSession_(){
+  var home=$("home-session"),bar=$("sessbar");if(!home||!bar)return;
+  var st=sessionState();home.innerHTML="";bar.innerHTML="";bar.hidden=true;
+  home.appendChild(el("div",{cls:"row",style:"justify-content:space-between"},[el("h3",{text:"Sesión de hoy"}),el("span",{cls:"chip",text:"≈ 15 min"})]));
+  if(!st){
+    home.appendChild(el("p",{cls:"note",text:"Un recorrido corto que mezcla tus errores pendientes, palabras nuevas, un dictado, tu pronunciación y una lectura o tema de gramática. Tú solo sigues los pasos."}));
+    home.appendChild(el("div",{cls:"row"},[el("button",{cls:"btn",type:"button",text:"Empezar la sesión",onclick:function(){newSession();var s2=sessionState();goStep(s2.ss.steps[0]);}})]));
+    return;
+  }
+  var ul=el("ol",{cls:"sesslist"});
+  st.ss.steps.forEach(function(k,i){ul.appendChild(el("li",{cls:st.done[i]?"done":i===st.next?"cur":""},[el("span",{cls:"tick",text:st.done[i]?"✓":String(i+1)}),el("button",{cls:"linkbtn",type:"button",text:stepLabel(k,st.ss.x),onclick:function(){goStep(k);}})]));});
+  home.appendChild(ul);
+  var n=st.done.filter(Boolean).length,tot=st.ss.steps.length;
+  if(st.next<0){
+    if(!st.ss.fin){st.ss.fin=true;addXP(20);track("session",{steps:tot});setTimeout(function(){celebrate($("home-session"),20);},50);try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}queueSync();}
+    home.appendChild(el("p",{style:"font-weight:600",text:"¡Sesión completada! +20 XP. Vuelve mañana para la siguiente."}));
+  }else home.appendChild(el("div",{cls:"row"},[el("button",{cls:"btn",type:"button",text:n?"Seguir: "+SESS_STEPS[st.ss.steps[st.next]].label:"Empezar: "+SESS_STEPS[st.ss.steps[st.next]].label,onclick:function(){goStep(st.ss.steps[st.next]);}}),el("span",{cls:"note",text:"Pasos hechos: "+n+"/"+tot})]));
+  // Barra flotante en las demás pantallas mientras la sesión está en marcha.
+  var h=(location.hash||"#inicio").slice(1);
+  if(h==="inicio"||h==="bienvenida"||h==="test"||h==="simulacro")return;
+  bar.hidden=false;
+  if(st.next<0){bar.appendChild(el("span",{text:"✓ Sesión de hoy completada"}));bar.appendChild(el("a",{cls:"btn ghost",href:"#inicio",text:"Inicio"}));return;}
+  var curK=st.ss.steps[st.next],prevDone=st.next>0&&st.done[st.next-1];
+  bar.appendChild(el("span",{cls:"sb-txt"},[el("b",{text:"Sesión de hoy "}),el("span",{text:"· paso "+(st.next+1)+"/"+tot+": "+SESS_STEPS[curK].label})]));
+  var sv=STEP_VIEW[curK],onIt=sv[0]===h&&(!sv[1]||(S.pmode||"repaso")===sv[1]);
+  if(!onIt)bar.appendChild(el("button",{cls:"btn",type:"button",text:(prevDone?"✓ Siguiente: ":"Ir a: ")+SESS_STEPS[curK].label+" →",onclick:function(){goStep(curK);}}));
+}
+
 var VIEWS=["inicio","simulacro","bienvenida","cuenta","admin","plan","test","practica","gramatica","vocabulario","escritura","conversacion","recursos","ajustes"];
-function route(){var h=(location.hash||"#inicio").slice(1);if(VIEWS.indexOf(h)<0)h="inicio";
+function route(){setTimeout(renderSession,0);var h=(location.hash||"#inicio").slice(1);if(VIEWS.indexOf(h)<0)h="inicio";
   if(!S.onboarded&&h!=="test"&&h!=="cuenta"&&h!=="admin")h="bienvenida";
   if(h==="admin"&&!amAdmin)h="plan";
   if(S.onboarded&&h==="bienvenida")h="inicio";

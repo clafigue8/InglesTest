@@ -542,3 +542,15 @@ body:has(#askbar:not([hidden])){padding-bottom:86px}
 .pw{border-radius:6px;padding:1px 2px}
 .pw.ok{color:var(--good)}
 .pw.bad{background:var(--bad-soft);color:var(--bad);cursor:pointer;text-decoration:underline dotted}
+
+/* Sesión de hoy */
+.sesslist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.sesslist li{display:flex;align-items:center;gap:10px}
+.sesslist .tick{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:.85rem;font-weight:700;background:var(--solid);border:1px solid var(--line);color:var(--muted);flex:none}
+.sesslist li.done .tick{background:var(--good-soft);border-color:var(--good);color:var(--good)}
+.sesslist li.cur .tick{background:var(--accent-soft,#fde7f0);border-color:var(--accent);color:var(--accent)}
+.sesslist li.done .linkbtn{color:var(--muted);text-decoration:line-through}
+.linkbtn{all:unset;cursor:pointer;color:var(--ink);font-weight:600}
+.linkbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.sessbar{position:sticky;top:8px;z-index:30;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px;padding:10px 14px;border-radius:16px;background:var(--solid);border:1px solid var(--line);box-shadow:0 6px 18px rgba(0,0,0,.08)}
+.sessbar .btn{padding:8px 14px}
