@@ -585,3 +585,13 @@ body.in-today #today-step .panel{padding:16px}
 body.in-today #today-step .panel h3 .ico, body.in-today #today-step h3 svg{display:none}
 .todaycta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
 .todaycta>div{display:grid;gap:2px}
+/* «Hoy»: el ejercicio va centrado en el espacio libre entre la barra de arriba y el botón de abajo */
+body.in-today{padding-bottom:0!important}
+body.in-today main{padding-top:0;padding-bottom:0!important}
+body.in-today .today{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;gap:12px;padding-bottom:110px;box-sizing:border-box}
+body.in-today #today-step{flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px}
+body.in-today #today-step>.panel{width:100%;box-sizing:border-box}
+body.in-today #today-step .qtext,body.in-today #today-step .gap,body.in-today #today-step .psent{font-size:1.45rem;line-height:1.5}
+body.in-today #today-step input[type=text],body.in-today #today-step textarea{font-size:1.1rem;padding:14px 16px}
+body.in-today #today-step .panel{padding:20px 18px;gap:16px}
+body.in-today #today-step input[type=text]{flex:1 1 220px;min-width:0}
