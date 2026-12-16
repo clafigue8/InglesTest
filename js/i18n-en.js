@@ -13,6 +13,7 @@ export const EN = {
   "¿Qué idioma quieres aprender?": "Which language do you want to learn?", "Inglés": "English", "Francés": "French", "Español": "English",
   "Learningall · Método de estudio de idiomas por niveles del MCER. Las horas por nivel son estimaciones orientativas.": "Learningall · A language study method based on CEFR levels. Hours per level are rough estimates.",
   "← Volver": "← Back",
+  "💡 Pista: ": "💡 Hint: ", " · faltan ": " · ", "Escribe ": "Write ", " · falta 1 palabra": " · 1 word missing", "Escribe 1 palabra…": "Write 1 word…",
   "Salir de la sesión": "Leave the session", "Pasos de la sesión": "Session steps", "Completada": "Complete", "✓ Continuar: ": "✓ Continue: ", "✓ Terminar la sesión": "✓ Finish the session",
   "Saltar este paso": "Skip this step", "¡Sesión completada!": "Session complete!", "Volver al inicio": "Back to home", "Hiciste los ": "You did all ", " pasos de hoy y ganaste 20 XP extra. Vuelve mañana para la siguiente.": " of today's steps and earned 20 extra XP. Come back tomorrow for the next one.",
   " palabras nuevas": " new words", "Volverán en tus repasos de tarjetas para que no se te olviden.": "They'll come back in your card reviews so you don't forget them.", "No quedan palabras nuevas.": "No new words left.",

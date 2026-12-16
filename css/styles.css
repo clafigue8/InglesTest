@@ -595,3 +595,4 @@ body.in-today #today-step .qtext,body.in-today #today-step .gap,body.in-today #t
 body.in-today #today-step input[type=text],body.in-today #today-step textarea{font-size:1.1rem;padding:14px 16px}
 body.in-today #today-step .panel{padding:20px 18px;gap:16px}
 body.in-today #today-step input[type=text]{flex:1 1 220px;min-width:0}
+.hintline{margin:0;padding:8px 12px;border-radius:12px;background:var(--mark-soft);color:var(--ink);font-size:.95rem}

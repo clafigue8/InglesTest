@@ -203,7 +203,7 @@ function renderStats(){
 }
 
 /* ---------- Placement test (adaptive) ---------- */
-function gapText(s){var parts=s.split("___");var n=el("p",{cls:"qtext"});parts.forEach(function(p,i){n.appendChild(document.createTextNode(p));if(i<parts.length-1)n.appendChild(el("span",{cls:"gap",text:"____"}));});return n;}
+function gapText(s,nw){var parts=s.split("___");var n=el("p",{cls:"qtext"});parts.forEach(function(p,i){n.appendChild(document.createTextNode(p));var c=Array.isArray(nw)?(nw[i]||1):(nw||1);if(i<parts.length-1)for(var k=0;k<c;k++){if(k)n.appendChild(document.createTextNode(" "));n.appendChild(el("span",{cls:"gap",text:"____"}));}});return n;}
 var SELF=[
   ["Casi no hablo "+LANG.lower+"","Conozco palabras sueltas y frases muy básicas.",-2],
   ["Me defiendo en lo básico","Presentarme, pedir en un restaurante, hablar de mi rutina.",-1],
@@ -461,8 +461,13 @@ function renderReview(box){
   var cb={onDone:function(ok){verdict=ok;next.hidden=false;next.focus({preventScroll:true});},onChange:function(ok){verdict=ok;}};
   if(q.kind==="g"&&G[q.ref[0]]&&G[q.ref[0]].q[q.ref[1]]){
     var it=G[q.ref[0]].q[q.ref[1]];topic=q.ref[0];
-    kids.push(gapText(it[0]));kids.push(el("p",{cls:"note",text:"Escribe la palabra o palabras que faltan. Esta vez no hay opciones."}));
-    task=writeTask(Object.assign({accepted:[it[1][0],it[0].replace("___",it[1][0])],placeholder:"Lo que falta…"},cb));
+    // Pista antes de responder: el tema y cuántas palabras faltan (un hueco por palabra).
+    // Con varios huecos, la respuesta viene como «Have / tried»: cada parte va en su hueco.
+    var gaps=it[1][0].split("/").map(function(x){return x.trim();}),per=gaps.map(function(x){return x.split(/\s+/).length;});
+    var nw=per.reduce(function(a,b){return a+b;},0),filled=it[0];gaps.forEach(function(g2){filled=filled.replace("___",g2);});
+    kids.push(el("p",{cls:"hintline"},[el("span",{text:"💡 Pista: "}),el("b",{text:G[topic].t}),el("span",{text:nw>1?" · faltan "+nw+" palabras":" · falta 1 palabra"})]));
+    kids.push(gapText(it[0],per));
+    task=writeTask(Object.assign({accepted:gaps.length>1?[gaps.join(" "),filled]:[gaps[0],filled],placeholder:nw>1?"Escribe "+nw+" palabras…":"Escribe 1 palabra…"},cb));
   }else if(q.kind==="t"&&TR[q.ref[0]]&&TR[q.ref[0]][q.ref[1]]){
     var t=TR[q.ref[0]][q.ref[1]];topic=q.ref[0];
     kids.push(el("p",{cls:"qtext es",text:t.es}));
@@ -472,7 +477,7 @@ function renderReview(box){
     task=writeTask(Object.assign({accepted:[d.text],placeholder:"Escribe lo que oyes…",allowOverride:false},cb));
   }else{unMistake(key);RV.i++;renderReview(box);return;}
   kids.push(task);
-  if(topic!=null)kids.push(el("p",{cls:"note"},[document.createTextNode("Tema: "),el("a",{href:"#gramatica",text:G[topic].t,onclick:function(){S.gsel=topic;save();}})]));
+  if(topic!=null&&q.kind!=="g")kids.push(el("p",{cls:"note"},[document.createTextNode("Tema: "),el("a",{href:"#gramatica",text:G[topic].t,onclick:function(){S.gsel=topic;save();}})]));
   next.addEventListener("click",function(){X.gradeReview(S.review,key,!!verdict,X.dayNumber());track("review",{kind:q.kind,ok:!!verdict});if(verdict)RV.ok++;logMin(1);addXP(verdict?6:0);RV.i++;renderBadge();rePractice();});
   kids.push(el("div",{cls:"row"},[next]));
   box.appendChild(el("div",{cls:"panel qcard"},kids));
@@ -1386,7 +1391,7 @@ function newSession(){
   steps.push("dictado");
   if(window.SpeechRecognition||window.webkitSpeechRecognition)steps.push("pronuncia");
   steps.push(X.dayNumber()%2?"lectura":"gramatica");
-  S.sess={day:today(),steps:steps,x:x,fin:false};save();
+  S.sess={day:today(),steps:steps,x:x,fin:false,cur:0};save();
 }
 function stepDone(k,x){return SESS_STEPS[k].done(x);}
 var STEP_VIEW={repaso:["practica","repaso"],palabras:["vocabulario"],dictado:["practica","dictado"],pronuncia:["practica","pronuncia"],lectura:["practica","lectura"],gramatica:["gramatica"]};
@@ -1466,7 +1471,7 @@ function renderTodayBody(){
 }
 function renderTodayChrome(){
   var st=sessionState(),dots=$("today-dots"),foot=$("today-foot"),cnt=$("today-count");if(!st||!dots)return;
-  var ss=st.ss;dots.innerHTML="";
+  var ss=st.ss;if(ss.cur==null||ss.cur>=ss.steps.length)ss.cur=st.next;dots.innerHTML="";
   ss.steps.forEach(function(k,i){dots.appendChild(el("button",{type:"button",cls:"tdot"+(st.done[i]?" done":"")+(i===ss.cur?" cur":""),title:SESS_STEPS[k].label,"aria-label":SESS_STEPS[k].label,onclick:function(){goStep(k);}}));});
   var n=st.done.filter(Boolean).length;
   cnt.textContent=ss.cur<0?"Completada":SESS_STEPS[ss.steps[ss.cur]].label+" · "+(ss.cur+1)+"/"+ss.steps.length;
