@@ -825,6 +825,24 @@ function pickPron(){
   if(!pool.length)pool=DICT;
   var prev=pronCur;do{pronCur=pool[Math.floor(Math.random()*pool.length)];}while(pool.length>1&&pronCur===prev);
 }
+function pronMeaning(item){
+  var m=/^v2?:(\d+)$/.exec(item.id),v,t;
+  if(m){v=(item.id.charAt(1)==="2"?V2:V)[+m[1]];if(v)return [el("span",{text:"📖 "}),el("b",{text:v[1]}),el("span",{text:" = "+v[2]})];}
+  m=/^tr:(\d+):(\d+)$/.exec(item.id);
+  if(m&&TR[+m[1]]&&(t=TR[+m[1]][+m[2]])&&t.es)return [el("span",{text:"📖 Significa: "}),el("i",{text:t.es})];
+  return null;
+}
+function pronError(code){
+  var iosApp=navigator.standalone===true;
+  if(code==="service-not-allowed"&&/iPhone|iPad|iPod/.test(navigator.userAgent)&&!iosApp)return "En el iPhone, el reconocimiento de voz necesita el Dictado activado: Ajustes → General → Teclado → Activar Dictado. Después vuelve a intentarlo.";
+  if(code==="not-allowed"||code==="service-not-allowed")return iosApp?"En la app de la pantalla de inicio del iPhone el micrófono no siempre funciona. Abre la web en Safari y vuelve a intentarlo.":"El navegador no tiene permiso para usar el micrófono. Actívalo en los ajustes del sitio y vuelve a intentarlo.";
+  if(code==="no-speech")return "No te oí. Acércate al micrófono y habla justo después de pulsar el botón.";
+  if(code==="audio-capture")return "No se encontró ningún micrófono. Comprueba que esté conectado y que otra app no lo esté usando.";
+  if(code==="network")return "El reconocimiento de voz necesita internet y no pudo conectarse. Revisa tu conexión y vuelve a intentarlo.";
+  if(code==="language-not-supported")return "Tu navegador no reconoce voz en este idioma. Prueba con Chrome o Safari.";
+  if(code==="aborted")return "Se interrumpió la escucha. Pulsa «Decirla» otra vez.";
+  return (iosApp?"En la app de la pantalla de inicio del iPhone el reconocimiento de voz puede fallar. Abre la web en Safari y vuelve a intentarlo.":"No se pudo reconocer la voz. Vuelve a intentarlo; si sigue fallando, prueba en Chrome o Safari.")+" (código: "+(code||"desconocido")+")";
+}
 function renderPronounce(box){
   if(!pronCur)pickPron();
   var item=pronCur,SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -839,6 +857,7 @@ function renderPronounce(box){
     sent.appendChild(w);sent.appendChild(document.createTextNode(" "));});}
   showWords(item.text.split(/\s+/).map(function(){return null;}));
   panel.appendChild(sent);
+  var mean=pronMeaning(item);if(mean)panel.appendChild(el("p",{cls:"note pmean"},mean));
   panel.appendChild(audioButtons(item.text));
   var out=el("div",{style:"display:grid;gap:8px"});
   var next=el("button",{cls:"btn ghost",type:"button",text:"Otra frase",onclick:function(){pickPron();rePractice();}});
@@ -863,8 +882,8 @@ function renderPronounce(box){
       track("pronounce",{level:item.lvl,score:pct});save();renderStats();
     };
     rec.onerror=function(e){
-      out.innerHTML="";
-      out.appendChild(el("p",{cls:"trap",text:e.error==="not-allowed"||e.error==="service-not-allowed"?"El navegador no tiene permiso para usar el micrófono. Actívalo en los ajustes del sitio y vuelve a intentarlo.":e.error==="no-speech"?"No te oí. Acércate al micrófono y vuelve a intentarlo.":"No se pudo reconocer la voz. Comprueba tu conexión a internet y vuelve a intentarlo."}));
+      got=true;out.innerHTML="";
+      out.appendChild(el("p",{cls:"trap",text:pronError(e.error)}));
     };
     rec.onend=function(){busy=false;mic.textContent="🎤 Decirla otra vez";if(!got&&!out.childNodes.length)out.appendChild(el("p",{cls:"note",text:"No te oí. Pulsa «Decirla» y habla después del aviso."}));};
     try{rec.start();}catch(err){busy=false;mic.textContent="🎤 Decirla";}
