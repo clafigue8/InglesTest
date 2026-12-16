@@ -852,8 +852,8 @@ function renderPronounce(box){
   panel.appendChild(el("span",{cls:"chip",text:"Frase de nivel "+item.lvl}));
   var sent=el("p",{cls:"psent"});
   function showWords(words){sent.innerHTML="";words.forEach(function(x,i){
-    var w=el("span",{cls:"pw"+(x==null?"":x.ok?" ok":" bad"),text:x?x.w:item.text.split(/\s+/)[i]});
-    if(x&&!x.ok){w.setAttribute("role","button");w.tabIndex=0;w.title="Escuchar";w.addEventListener("click",function(){speakDevice(x.w.replace(/[.,!?;:"“”«»()¿¡]/g,""),.8);});}
+    var w=el("span",{cls:"pw"+(x==null||x.ok==null?"":x.ok?" ok":" bad"),text:x?x.w:item.text.split(/\s+/)[i]});
+    if(x&&x.ok===false){w.setAttribute("role","button");w.tabIndex=0;w.title="Escuchar";w.addEventListener("click",function(){speakDevice(x.w.replace(/[.,!?;:"“”«»()¿¡]/g,""),.8);});}
     sent.appendChild(w);sent.appendChild(document.createTextNode(" "));});}
   showWords(item.text.split(/\s+/).map(function(){return null;}));
   panel.appendChild(sent);
@@ -868,10 +868,29 @@ function renderPronounce(box){
   var mic=el("button",{cls:"btn",type:"button",text:"🎤 Decirla"}),busy=false,cnt=el("span",{cls:"note",text:(S.pronDone||0)+" frases practicadas"});
   mic.addEventListener("click",function(){
     if(busy)return;busy=true;AU.stopAudio();try{speechSynthesis.cancel();}catch(e){}
-    var rec=new SR();rec.lang=LANG.recog;rec.interimResults=false;rec.continuous=false;rec.maxAlternatives=3;
-    mic.textContent="Te escucho…";out.innerHTML="";var got=false;
-    rec.onresult=function(e){got=true;
-      var alts=Array.prototype.map.call(e.results[0],function(a){return a.transcript;});
+    var rec=new SR();rec.lang=LANG.recog;rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=3;
+    mic.textContent="Te escucho…";out.innerHTML="";var got=false,done=false,lastTxt="";
+    var live=el("p",{cls:"plive"},[el("span",{cls:"plive-dot"}),el("span",{text:"Te escucho… empieza a hablar"})]);out.appendChild(live);
+    rec.onresult=function(e){
+      if(done)return;
+      var res=e.results[e.results.length-1],txt="";
+      for(var k=0;k<e.results.length;k++)txt+=e.results[k][0].transcript;
+      txt=txt.trim();
+      if(!res.isFinal){
+        lastTxt=txt;
+        live.innerHTML="";live.appendChild(el("span",{cls:"plive-dot"}));
+        live.appendChild(el("span",{text:"Te entiendo: "}));live.appendChild(el("i",{text:"«"+txt+"…»"}));
+        var pr=X.pronounceScore(item.text,txt);
+        showWords(pr.words.map(function(w){return w.ok?w:{w:w.w,ok:null};}));
+        return;
+      }
+      var alts=Array.prototype.map.call(res,function(a){return a.transcript;});
+      if(e.results.length>1)alts=[txt].concat(alts);
+      finish(alts);
+    };
+    function finish(alts){
+      done=true;got=true;try{rec.stop();}catch(err){}
+      out.innerHTML="";
       var best=null,heard="";alts.forEach(function(t){var r=X.pronounceScore(item.text,t);if(!best||r.score>best.score){best=r;heard=t;}});
       showWords(best.words);var pct=Math.round(best.score*100);
       S.pronDone=(S.pronDone||0)+1;cnt.textContent=S.pronDone+" frases practicadas";logMin(0.5);
@@ -880,12 +899,12 @@ function renderPronounce(box){
       out.appendChild(el("p",{style:"font-weight:600"},[el("span",{text:pct+" % · "}),el("span",{text:msg})]));
       out.appendChild(el("p",{cls:"note"},[el("span",{text:"Te entendí: "}),el("i",{text:"«"+heard+"»"})]));
       track("pronounce",{level:item.lvl,score:pct});save();renderStats();
-    };
+    }
     rec.onerror=function(e){
-      got=true;out.innerHTML="";
+      if(done)return;done=true;got=true;out.innerHTML="";
       out.appendChild(el("p",{cls:"trap",text:pronError(e.error)}));
     };
-    rec.onend=function(){busy=false;mic.textContent="🎤 Decirla otra vez";if(!got&&!out.childNodes.length)out.appendChild(el("p",{cls:"note",text:"No te oí. Pulsa «Decirla» y habla después del aviso."}));};
+    rec.onend=function(){busy=false;mic.textContent="🎤 Decirla otra vez";if(!done&&lastTxt){finish([lastTxt]);return;}if(!got){out.innerHTML="";out.appendChild(el("p",{cls:"note",text:"No te oí. Pulsa «Decirla» y habla después del aviso."}));}};
     try{rec.start();}catch(err){busy=false;mic.textContent="🎤 Decirla";}
   });
   panel.appendChild(el("div",{cls:"row"},[mic,next,cnt]));

@@ -15,6 +15,7 @@ export const EN = {
   "← Volver": "← Back",
   "💡 Pista: ": "💡 Hint: ", " · faltan ": " · ", "Escribe ": "Write ",
   "📖 Significa: ": "📖 Meaning: ",
+  "Te escucho… empieza a hablar": "Listening… start speaking", "Te entiendo: ": "I hear: ",
   "En la app de la pantalla de inicio del iPhone el micrófono no siempre funciona. Abre la web en Safari y vuelve a intentarlo.": "In the iPhone home-screen app the microphone doesn't always work. Open the site in Safari and try again.",
   "No te oí. Acércate al micrófono y habla justo después de pulsar el botón.": "I didn't hear you. Move closer to the microphone and speak right after pressing the button.",
   "No se encontró ningún micrófono. Comprueba que esté conectado y que otra app no lo esté usando.": "No microphone was found. Check that it is connected and that no other app is using it.",
