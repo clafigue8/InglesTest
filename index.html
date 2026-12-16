@@ -46,7 +46,17 @@
 
 <main class="wrap">
   <div class="sessbar" id="sessbar" hidden aria-live="polite"></div>
+  <section class="view today" id="v-hoy" hidden>
+    <div class="today-head">
+      <a class="btn ghost today-exit" href="#inicio" aria-label="Salir de la sesión">✕</a>
+      <div class="today-dots" id="today-dots" role="group" aria-label="Pasos de la sesión"></div>
+      <span class="note" id="today-count"></span>
+    </div>
+    <div id="today-step"></div>
+    <div class="today-foot" id="today-foot" hidden></div>
+  </section>
   <section class="view" id="v-inicio" hidden>
+    <div class="panel session" id="home-session" style="display:grid;gap:10px"></div>
     <div class="panel hello">
       <span class="label" id="home-date"></span>
       <h2 id="home-hello">Hola</h2>
@@ -59,7 +69,6 @@
       <p class="note" id="home-next"></p>
       <div class="progress" aria-hidden="true"><i id="home-bar"></i></div>
     </div>
-    <div class="panel session" id="home-session" style="display:grid;gap:10px"></div>
     <div class="home-cta">
       <a class="btn" href="#plan">Continuar con el plan</a>
       <a class="btn ghost" href="#practica" id="home-practice">Practicar</a>
@@ -67,6 +76,7 @@
   </section>
 
   <section class="view" id="v-plan" hidden>
+    <div id="plan-today"></div>
     <div id="startbanner"></div>
     <div id="exampanel"></div>
     <div class="grid" style="display:grid;gap:10px">

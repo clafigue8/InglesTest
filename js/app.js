@@ -422,8 +422,8 @@ function renderDictation(box){
   var item=dictCur;
   var sel=el("select",{id:"dictlevel","aria-label":"Nivel del dictado",style:"width:auto"});
   [["auto","Mi nivel"],["A2","A2"],["B1","B1"],["B2","B2"],["C1","C1"]].forEach(function(o){var op=el("option",{value:o[0],text:o[1]});if((S.dictLevel||"auto")===o[0])op.selected=true;sel.appendChild(op);});
-  sel.addEventListener("change",function(){S.dictLevel=sel.value;save();dictCur=null;renderPractice();});
-  var hint=el("p",{text:"Escucha las veces que necesites y escribe exactamente lo que oyes, con todas las palabras. Entrena el oído y la ortografía a la vez; si fallas, la frase vuelve en tu repaso."});
+  sel.addEventListener("change",function(){S.dictLevel=sel.value;save();dictCur=null;rePractice();});
+  var hint=el("p",{cls:"hint",text:"Escucha las veces que necesites y escribe exactamente lo que oyes, con todas las palabras. Entrena el oído y la ortografía a la vez; si fallas, la frase vuelve en tu repaso."});
   var head=el("h3",{text:"Dictado"});
   var task=writeTask({accepted:[item.text],placeholder:"Escribe lo que oyes…",allowOverride:false,onDone:function(ok){logMin(1);S.dictDone=(S.dictDone||0)+1;track("dictation",{ok:ok,level:item.lvl});if(ok){addXP(8);}else{mistake({key:"d:"+item.id,kind:"d",ref:item.id});addXP(0);}}});
   var panel=el("div",{cls:"panel",style:"display:grid;gap:12px"},[
@@ -432,7 +432,7 @@ function renderDictation(box){
     el("span",{cls:"chip",text:"Frase de nivel "+item.lvl}),
     audioButtons(item.text),
     task,
-    el("div",{cls:"row"},[el("button",{cls:"btn ghost",type:"button",text:"Otra frase",onclick:function(){pickDict();renderPractice();}}),el("span",{cls:"note",text:(S.dictDone||0)+" dictados hechos"})])
+    el("div",{cls:"row"},[el("button",{cls:"btn ghost",type:"button",text:"Otra frase",onclick:function(){pickDict();rePractice();}}),el("span",{cls:"note",text:(S.dictDone||0)+" dictados hechos"})])
   ]);
   box.appendChild(panel);foldAfter(head,hint,"Cómo funciona el dictado");
 }
@@ -473,7 +473,7 @@ function renderReview(box){
   }else{unMistake(key);RV.i++;renderReview(box);return;}
   kids.push(task);
   if(topic!=null)kids.push(el("p",{cls:"note"},[document.createTextNode("Tema: "),el("a",{href:"#gramatica",text:G[topic].t,onclick:function(){S.gsel=topic;save();}})]));
-  next.addEventListener("click",function(){X.gradeReview(S.review,key,!!verdict,X.dayNumber());track("review",{kind:q.kind,ok:!!verdict});if(verdict)RV.ok++;logMin(1);addXP(verdict?6:0);RV.i++;renderBadge();renderPractice();});
+  next.addEventListener("click",function(){X.gradeReview(S.review,key,!!verdict,X.dayNumber());track("review",{kind:q.kind,ok:!!verdict});if(verdict)RV.ok++;logMin(1);addXP(verdict?6:0);RV.i++;renderBadge();rePractice();});
   kids.push(el("div",{cls:"row"},[next]));
   box.appendChild(el("div",{cls:"panel qcard"},kids));
   if(q.kind!=="d")task.focusInput();
@@ -757,12 +757,12 @@ function renderReading(box){
     var cur=S.rlvl||(sug?sug.lvl:"Todas");if(cur!=="Todas"&&lvls.indexOf(cur)<0)cur="Todas";
     var seg=el("div",{cls:"filters rlvls",role:"group","aria-label":"Nivel de las lecturas"});
     ["Todas"].concat(lvls).forEach(function(l){var n=l==="Todas"?READINGS.length:READINGS.filter(function(x){return x.lvl===l;}).length;
-      seg.appendChild(el("button",{type:"button","aria-pressed":String(cur===l),onclick:function(){S.rlvl=l;save();renderPractice();}},[el("span",{text:l}),el("span",{text:" ("+n+")"})]));});
+      seg.appendChild(el("button",{type:"button","aria-pressed":String(cur===l),onclick:function(){S.rlvl=l;save();rePractice();}},[el("span",{text:l}),el("span",{text:" ("+n+")"})]));});
     box.appendChild(seg);
     var list=el("div",{cls:"rlist"});
     READINGS.filter(function(x){return cur==="Todas"||x.lvl===cur;}).slice().sort(function(a,b){return LV_ORDER.indexOf(a.lvl)-LV_ORDER.indexOf(b.lvl);}).forEach(function(x){
       var sc=readingScore(x),words=x.text.split(/\s+/).length;
-      list.appendChild(el("button",{cls:"gcard",type:"button",onclick:function(){S.rsel=x.id;save();renderPractice();}},[
+      list.appendChild(el("button",{cls:"gcard",type:"button",onclick:function(){S.rsel=x.id;save();rePractice();}},[
         el("span",{},[el("span",{cls:"chip"+(x.lvl==="B2"||x.lvl==="C1"?" b2":""),text:x.lvl})].concat(sug&&sug.id===x.id?[el("span",{cls:"chip sug",text:"Para ti"})]:[])),
         el("b",{text:x.title}),
         el("span",{cls:"score",text:(sc!=null?"Mejor resultado: "+sc+"/"+x.q.length:"Sin leer")+" · "+Math.max(1,Math.round(words/120))+" min"})]));
@@ -770,12 +770,12 @@ function renderReading(box){
     box.appendChild(list);return;
   }
   var card=el("div",{cls:"panel rcard"});
-  card.appendChild(el("button",{cls:"btn ghost back",type:"button",text:"← Todas las lecturas",onclick:function(){S.rsel=null;save();renderPractice();}}));
+  card.appendChild(el("button",{cls:"btn ghost back",type:"button",text:"← Todas las lecturas",onclick:function(){S.rsel=null;save();rePractice();}}));
   card.appendChild(el("span",{cls:"label",text:"Lectura · "+r.lvl}));
   card.appendChild(el("h3",{text:r.title}));
   var listen=!!S.rlisten;
   var mseg=el("div",{cls:"filters",role:"group","aria-label":"Modo de la lectura"});
-  [[false,"Leer y escuchar"],[true,"Solo escuchar"]].forEach(function(m){mseg.appendChild(el("button",{type:"button","aria-pressed":String(listen===m[0]),text:m[1],onclick:function(){S.rlisten=m[0];save();renderPractice();}}));});
+  [[false,"Leer y escuchar"],[true,"Solo escuchar"]].forEach(function(m){mseg.appendChild(el("button",{type:"button","aria-pressed":String(listen===m[0]),text:m[1],onclick:function(){S.rlisten=m[0];save();rePractice();}}));});
   card.appendChild(mseg);
   if(listen)card.appendChild(el("p",{cls:"note",text:"Comprensión auditiva: escucha el texto (hasta dos veces) y responde sin leerlo. Al terminar verás el texto."}));
   card.appendChild(audioButtons(r.text));
@@ -798,8 +798,8 @@ function renderReading(box){
           logMin(Math.max(1,r.text.split(/\s+/).length/120));save();renderStats();track("reading",{id:r.id,level:r.lvl,score:right,listen:listen});
           scoreEl.textContent="Resultado: "+right+"/"+r.q.length+". "+(right===r.q.length?"¡Perfecto!":"Vuelve a leer las frases marcadas.");scoreEl.style.fontWeight="600";
           var nx=suggestedReading(),row=el("div",{cls:"row"});
-          if(nx)row.appendChild(el("button",{cls:"btn",type:"button",text:"Siguiente lectura",onclick:function(){S.rsel=nx.id;save();renderPractice();window.scrollTo(0,$("practicebox").offsetTop-80);}}));
-          row.appendChild(el("button",{cls:"btn ghost",type:"button",text:"Repetir la lectura",onclick:function(){renderPractice();}}));
+          if(nx)row.appendChild(el("button",{cls:"btn",type:"button",text:"Siguiente lectura",onclick:function(){S.rsel=nx.id;save();rePractice();window.scrollTo(0,$("practicebox").offsetTop-80);}}));
+          row.appendChild(el("button",{cls:"btn ghost",type:"button",text:"Repetir la lectura",onclick:function(){rePractice();}}));
           scoreEl.after(row);
         }
       });
@@ -825,7 +825,7 @@ function renderPronounce(box){
   var item=pronCur,SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   var panel=el("div",{cls:"panel",style:"display:grid;gap:12px"});
   panel.appendChild(el("h3",{text:"Pronunciación"}));
-  panel.appendChild(el("p",{text:"Escucha la frase, pulsa «Decirla» y léela en voz alta. Las palabras que no se entiendan se marcan en rojo: tócalas para oírlas y vuelve a intentarlo."}));
+  panel.appendChild(el("p",{cls:"hint",text:"Escucha la frase, pulsa «Decirla» y léela en voz alta. Las palabras que no se entiendan se marcan en rojo: tócalas para oírlas y vuelve a intentarlo."}));
   panel.appendChild(el("span",{cls:"chip",text:"Frase de nivel "+item.lvl}));
   var sent=el("p",{cls:"psent"});
   function showWords(words){sent.innerHTML="";words.forEach(function(x,i){
@@ -836,7 +836,7 @@ function renderPronounce(box){
   panel.appendChild(sent);
   panel.appendChild(audioButtons(item.text));
   var out=el("div",{style:"display:grid;gap:8px"});
-  var next=el("button",{cls:"btn ghost",type:"button",text:"Otra frase",onclick:function(){pickPron();renderPractice();}});
+  var next=el("button",{cls:"btn ghost",type:"button",text:"Otra frase",onclick:function(){pickPron();rePractice();}});
   if(!SR){
     out.appendChild(el("p",{cls:"trap",text:"Tu navegador no puede reconocer la voz. Usa Chrome (computadora o Android), Edge o Safari en iPhone."}));
     panel.appendChild(out);panel.appendChild(el("div",{cls:"row"},[next]));box.appendChild(panel);return;
@@ -866,7 +866,7 @@ function renderPronounce(box){
   });
   panel.appendChild(el("div",{cls:"row"},[mic,next,cnt]));
   panel.appendChild(out);
-  panel.appendChild(el("p",{cls:"note",text:"El reconocimiento de voz lo hace tu navegador (en Chrome, con los servidores de Google). Learningall no guarda tu voz."}));
+  panel.appendChild(el("p",{cls:"note hint",text:"El reconocimiento de voz lo hace tu navegador (en Chrome, con los servidores de Google). Learningall no guarda tu voz."}));
   box.appendChild(panel);
 }
 
@@ -1391,11 +1391,20 @@ function newSession(){
 function stepDone(k,x){return SESS_STEPS[k].done(x);}
 var STEP_VIEW={repaso:["practica","repaso"],palabras:["vocabulario"],dictado:["practica","dictado"],pronuncia:["practica","pronuncia"],lectura:["practica","lectura"],gramatica:["gramatica"]};
 function sessionState(){var ss=sessionToday();if(!ss)return null;var d=ss.steps.map(function(k){return stepDone(k,ss.x);});return{ss:ss,done:d,next:d.indexOf(false)};}
-function goStep(k){location.hash=SESS_STEPS[k].go();save();if(location.hash==="#practica")renderPractice();window.scrollTo(0,0);}
+function goStep(k){var ss=sessionToday();if(ss){ss.cur=ss.steps.indexOf(k);todayCard=null;todayFlip=false;todayGQ=null;}save();if(location.hash==="#hoy")renderToday();else location.hash="#hoy";window.scrollTo(0,0);}
 function stepLabel(k,x){return SESS_STEPS[k].label+(k==="repaso"?" ("+x.target+")":k==="palabras"?" ("+x.target2+")":"");}
 var sessBusy=false;
 function renderSession(){if(sessBusy)return;sessBusy=true;try{renderSession_();}finally{sessBusy=false;}}
+// Acceso rápido a «Hoy» arriba del Plan.
+function renderPlanToday(){
+  var b=$("plan-today");if(!b)return;b.innerHTML="";if(!S.onboarded)return;
+  var st=sessionState(),n=st?st.done.filter(Boolean).length:0,tot=st?st.ss.steps.length:0,fin=st&&st.next<0;
+  b.appendChild(el("div",{cls:"panel todaycta"},[
+    el("div",{},[el("b",{text:fin?"✓ Sesión de hoy completada":"Sesión de hoy · ≈ 15 min"}),el("span",{cls:"note",text:fin?"Vuelve mañana para la siguiente.":st?"Pasos hechos: "+n+"/"+tot:"Un ejercicio a la vez, sin bajar la pantalla."})]),
+    fin?el("span",{text:"🎉"}):el("a",{cls:"btn",href:"#hoy",text:st&&n?"Seguir":"Empezar",onclick:function(){if(!sessionToday())newSession();}})]));
+}
 function renderSession_(){
+  renderPlanToday();
   var home=$("home-session"),bar=$("sessbar");if(!home||!bar)return;
   var st=sessionState();home.innerHTML="";bar.innerHTML="";bar.hidden=true;
   home.appendChild(el("div",{cls:"row",style:"justify-content:space-between"},[el("h3",{text:"Sesión de hoy"}),el("span",{cls:"chip",text:"≈ 15 min"})]));
@@ -1414,7 +1423,7 @@ function renderSession_(){
   }else home.appendChild(el("div",{cls:"row"},[el("button",{cls:"btn",type:"button",text:n?"Seguir: "+SESS_STEPS[st.ss.steps[st.next]].label:"Empezar: "+SESS_STEPS[st.ss.steps[st.next]].label,onclick:function(){goStep(st.ss.steps[st.next]);}}),el("span",{cls:"note",text:"Pasos hechos: "+n+"/"+tot})]));
   // Barra flotante en las demás pantallas mientras la sesión está en marcha.
   var h=(location.hash||"#inicio").slice(1);
-  if(h==="inicio"||h==="bienvenida"||h==="test"||h==="simulacro")return;
+  if(h==="inicio"||h==="hoy"||h==="bienvenida"||h==="test"||h==="simulacro"){if(h==="hoy")renderTodayChrome();return;}
   bar.hidden=false;
   if(st.next<0){bar.appendChild(el("span",{text:"✓ Sesión de hoy completada"}));bar.appendChild(el("a",{cls:"btn ghost",href:"#inicio",text:"Inicio"}));return;}
   var curK=st.ss.steps[st.next],prevDone=st.next>0&&st.done[st.next-1];
@@ -1423,13 +1432,123 @@ function renderSession_(){
   if(!onIt)bar.appendChild(el("button",{cls:"btn",type:"button",text:(prevDone?"✓ Siguiente: ":"Ir a: ")+SESS_STEPS[curK].label+" →",onclick:function(){goStep(curK);}}));
 }
 
-var VIEWS=["inicio","simulacro","bienvenida","cuenta","admin","plan","test","practica","gramatica","vocabulario","escritura","conversacion","recursos","ajustes"];
+/* ---------- Pantalla «Hoy»: un ejercicio a la vez, sin bajar ni cambiar de pestaña ---------- */
+var todayCard=null,todayFlip=false,todayGQ=null,todayWasOpen=-1;
+function inToday(){return (location.hash||"").slice(1)==="hoy";}
+function rePractice(){if(inToday())renderTodayBody();else renderPractice();}
+function renderToday(){
+  if(!sessionToday())newSession();
+  var ss=sessionToday();if(ss.cur==null){var st=sessionState();ss.cur=st.next;}
+  renderTodayBody();
+}
+function todayAdvance(){
+  var st=sessionState(),ss=st.ss,n=ss.steps.length,nx=-1;
+  for(var k=1;k<=n;k++){var j=(ss.cur+k)%n;if(!st.done[j]){nx=j;break;}}
+  ss.cur=nx;todayCard=null;todayFlip=false;todayGQ=null;RV.list=null;todayWasOpen=-1;var f=$("today-foot");if(f)f.classList.remove("ready");save();renderTodayBody();window.scrollTo(0,0);
+}
+function renderTodayBody(){
+  var st=sessionState(),box=$("today-step");if(!st||!box)return;box.innerHTML="";
+  var ss=st.ss;
+  if(ss.cur<0||st.next<0){
+    box.appendChild(el("div",{cls:"panel today-done"},[el("div",{cls:"big",text:"🎉"}),el("h2",{text:"¡Sesión completada!"}),
+      el("p",{text:"Hiciste los "+ss.steps.length+" pasos de hoy y ganaste 20 XP extra. Vuelve mañana para la siguiente."}),
+      el("div",{cls:"row",style:"justify-content:center"},[el("a",{cls:"btn",href:"#inicio",text:"Volver al inicio"})])]));
+    renderTodayChrome();return;
+  }
+  var k=ss.steps[ss.cur];
+  if(k==="repaso")renderReview(box);
+  else if(k==="dictado")renderDictation(box);
+  else if(k==="pronuncia")renderPronounce(box);
+  else if(k==="lectura"){if(!S.rsel){var r=suggestedReading();if(r)S.rsel=r.id;}renderReading(box);}
+  else if(k==="gramatica")renderTodayGrammar(box);
+  else if(k==="palabras")renderTodayCards(box,ss.x);
+  renderTodayChrome();
+}
+function renderTodayChrome(){
+  var st=sessionState(),dots=$("today-dots"),foot=$("today-foot"),cnt=$("today-count");if(!st||!dots)return;
+  var ss=st.ss;dots.innerHTML="";
+  ss.steps.forEach(function(k,i){dots.appendChild(el("button",{type:"button",cls:"tdot"+(st.done[i]?" done":"")+(i===ss.cur?" cur":""),title:SESS_STEPS[k].label,"aria-label":SESS_STEPS[k].label,onclick:function(){goStep(k);}}));});
+  var n=st.done.filter(Boolean).length;
+  cnt.textContent=ss.cur<0?"Completada":SESS_STEPS[ss.steps[ss.cur]].label+" · "+(ss.cur+1)+"/"+ss.steps.length;
+  foot.innerHTML="";foot.hidden=ss.cur<0;
+  if(ss.cur<0)return;
+  var curDone=st.done[ss.cur],nextK=null;if(!curDone)todayWasOpen=ss.cur;
+  for(var j=1;j<=ss.steps.length;j++){var q=(ss.cur+j)%ss.steps.length;if(!st.done[q]&&q!==ss.cur){nextK=ss.steps[q];break;}}
+  if(curDone){
+    // Al completar el paso, se desplaza solo hasta la corrección (sin que tengas que bajar).
+    if(!foot.classList.contains("ready")&&todayWasOpen===ss.cur)setTimeout(function(){window.scrollTo({top:document.documentElement.scrollHeight,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});},250);
+    foot.classList.add("ready");
+    foot.appendChild(el("button",{cls:"btn",type:"button",text:nextK?"✓ Continuar: "+SESS_STEPS[nextK].label+" →":"✓ Terminar la sesión",onclick:todayAdvance}));
+  }else{
+    foot.classList.remove("ready");
+    foot.appendChild(el("span",{cls:"note",text:"Pasos hechos: "+n+"/"+ss.steps.length}));
+    if(nextK)foot.appendChild(el("button",{cls:"btn ghost",type:"button",text:"Saltar este paso",onclick:todayAdvance}));
+  }
+}
+// Palabras nuevas, una tarjeta a la vez.
+function renderTodayCards(box,x){
+  var learned=Math.max(0,newToday()-x.newAt),target=x.target2;
+  var panel=el("div",{cls:"panel tcard"});box.appendChild(panel);
+  if(learned>=target||!target){panel.appendChild(el("h3",{text:"✓ "+target+" palabras nuevas"}));panel.appendChild(el("p",{cls:"note",text:"Volverán en tus repasos de tarjetas para que no se te olviden."}));return;}
+  if(!todayCard||!isNewCard(todayCard)){todayCard=unseenCards(deck())[0]||null;todayFlip=false;}
+  var v=todayCard;if(!v){panel.appendChild(el("p",{text:"No quedan palabras nuevas."}));return;}
+  panel.appendChild(el("div",{cls:"row",style:"justify-content:space-between"},[el("span",{cls:"label",text:"Palabra nueva "+(learned+1)+" de "+target}),el("span",{cls:"chip",text:cardLevel(v)+(v.theme?" · "+v.theme:"")})]));
+  panel.appendChild(el("div",{cls:"tword",text:v.en}));
+  if(todayFlip){panel.appendChild(el("div",{cls:"tmean",text:v.es}));if(v.eg)panel.appendChild(el("div",{cls:"teg",text:v.eg}));}
+  else panel.appendChild(el("p",{cls:"note",text:"¿Qué significa? Dilo en voz alta y gira la tarjeta."}));
+  var row=el("div",{cls:"row"});
+  row.appendChild(el("button",{cls:"btn ghost",type:"button",text:"🔊 Escuchar",onclick:function(){speakSeq(todayFlip&&v.eg?[v.en,v.eg]:[v.en]);}}));
+  if(!todayFlip)row.appendChild(el("button",{cls:"btn",type:"button",text:"Girar",onclick:function(){todayFlip=true;renderTodayBody();}}));
+  else{
+    row.appendChild(el("button",{cls:"btn ghost",type:"button",text:"No la sabía",onclick:function(){gradeCard(v,false);todayCard=null;save();renderTodayBody();}}));
+    row.appendChild(el("button",{cls:"btn",type:"button",text:"La sabía",onclick:function(){gradeCard(v,true);todayCard=null;save();renderTodayBody();}}));
+  }
+  panel.appendChild(row);
+}
+// Gramática de la unidad: explicación plegada y una pregunta a la vez.
+function renderTodayGrammar(box){
+  var w=weekInfo(curUnit()),gi=w&&w.g!=null?w.g:GORDER[0],g=G[gi];
+  if(!todayGQ||todayGQ.gi!==gi)todayGQ={gi:gi,i:0,right:0,tries:0,done:false};
+  var T=todayGQ,panel=el("div",{cls:"panel tcard"});box.appendChild(panel);
+  panel.appendChild(el("span",{cls:"label",text:"Gramática de tu unidad · "+g.l}));
+  panel.appendChild(el("h3",{text:g.t}));
+  var det=el("details",{},[el("summary",{text:"📖 Ver la explicación"}),el("p",{cls:"rule",text:g.rule}),el("p",{cls:"trap",text:g.trap})]);
+  panel.appendChild(det);
+  if(T.done){
+    panel.appendChild(el("p",{style:"font-weight:600",text:"Resultado: "+T.right+"/"+g.q.length+" a la primera. "+(T.right===g.q.length?"¡Tema dominado!":"Repasa la explicación cuando puedas.")}));
+    panel.appendChild(el("p",{cls:"note"},[el("a",{href:"#gramatica",text:"Abrir el tema completo con frases para escribir →",onclick:function(){S.gsel=gi;save();}})]));
+    return;
+  }
+  var q=g.q[T.i],opts=el("div",{cls:"opts big"}),why=el("p",{cls:"why",hidden:""}),tries=0;
+  panel.appendChild(el("span",{cls:"note",text:"Pregunta "+(T.i+1)+" de "+g.q.length}));
+  panel.appendChild(gapText(q[0]));
+  shuffle(q[1].map(function(o,k){return{o:o,ok:k===0};})).forEach(function(o){
+    var b=el("button",{cls:"opt",type:"button",text:o.o});
+    b.addEventListener("click",function(){
+      tries++;
+      if(!o.ok){b.classList.add("wrong");b.disabled=true;why.textContent="Casi. Piensa en la regla y vuelve a elegir.";why.hidden=false;return;}
+      if(tries===1){T.right++;addXP(10);}celebrate(b,6);
+      Array.prototype.forEach.call(opts.children,function(c){c.disabled=true;});b.classList.add("right");why.textContent=q[2];why.hidden=false;
+      var last=T.i===g.q.length-1;
+      nextB.hidden=false;nextB.textContent=last?"Ver resultado":"Siguiente pregunta";nextB.focus({preventScroll:true});
+    });
+    opts.appendChild(b);
+  });
+  var nextB=el("button",{cls:"btn",type:"button",hidden:"",onclick:function(){
+    if(T.i===g.q.length-1){T.done=true;var best=S.grammar[gi];if(best==null||T.right>best)S.grammar[gi]=T.right;S.gramDone=(S.gramDone||0)+1;track("grammar_quiz",{topic:g.t,score:T.right,today:true});logMin(2);save();renderGlist();}
+    else T.i++;
+    renderTodayBody();
+  }});
+  panel.appendChild(opts);panel.appendChild(why);panel.appendChild(el("div",{cls:"row"},[nextB]));
+}
+
+var VIEWS=["hoy","inicio","simulacro","bienvenida","cuenta","admin","plan","test","practica","gramatica","vocabulario","escritura","conversacion","recursos","ajustes"];
 function route(){setTimeout(renderSession,0);var h=(location.hash||"#inicio").slice(1);if(VIEWS.indexOf(h)<0)h="inicio";
   if(!S.onboarded&&h!=="test"&&h!=="cuenta"&&h!=="admin")h="bienvenida";
   if(h==="admin"&&!amAdmin)h="plan";
   if(S.onboarded&&h==="bienvenida")h="inicio";
-  document.body.classList.toggle("onboarding",!S.onboarded);
-  if(h==="test")renderTestView();VIEWS.forEach(function(v){$("v-"+v).hidden=v!==h;});Array.prototype.forEach.call($("tabs").children,function(a){if(a.getAttribute("href")==="#"+h)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});if(h==="gramatica"){renderGlist();renderLesson();}if(h==="practica")renderPractice();if(h==="cuenta")renderAccount();if(h==="admin")renderAdmin();if(h==="plan")renderPlan();if(h==="inicio")renderHome();if(h==="simulacro")renderMock();}
+  document.body.classList.toggle("onboarding",!S.onboarded);document.body.classList.toggle("in-today",h==="hoy");
+  if(h==="test")renderTestView();if(h==="hoy")renderToday();VIEWS.forEach(function(v){$("v-"+v).hidden=v!==h;});Array.prototype.forEach.call($("tabs").children,function(a){if(a.getAttribute("href")==="#"+h)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});if(h==="gramatica"){renderGlist();renderLesson();}if(h==="practica")renderPractice();if(h==="cuenta")renderAccount();if(h==="admin")renderAdmin();if(h==="plan")renderPlan();if(h==="inicio")renderHome();if(h==="simulacro")renderMock();}
 window.addEventListener("hashchange",function(){if(MK.phase==="done"&&location.hash!=="#simulacro")MK={phase:"intro"};route();window.scrollTo(0,0);});
 
 
