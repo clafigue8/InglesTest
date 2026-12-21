@@ -623,3 +623,10 @@ body.in-today #today-step input[type=text]{flex:1 1 220px;min-width:0}
 @keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 .game .big{font-size:52px;text-align:center}
 @media (prefers-reduced-motion:reduce){.mopt.wrong{animation:none}}
+/* Selector de idioma: nunca más ancho que la pantalla (Android estrechos) */
+.langsw{max-width:100%;flex-wrap:wrap}
+.welcome{min-width:0}
+.welcome>*{min-width:0}
+.langsw.big{display:flex;width:auto}
+.langsw.big button{flex:1 1 auto;padding:8px 12px;white-space:nowrap}
+@media (max-width:380px){.langsw.big button{font-size:.92rem;padding:8px 10px}.langsw button{padding:5px 9px}}
