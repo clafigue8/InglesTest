@@ -1011,30 +1011,43 @@ function renderPronounce(box){
     panel.appendChild(out);panel.appendChild(el("div",{cls:"row"},[next]));box.appendChild(panel);return;
   }
   var mic=el("button",{cls:"btn",type:"button",text:"🎤 Decirla"}),busy=false,cnt=el("span",{cls:"note",text:(S.pronDone||0)+" frases practicadas"});
+  var stopNow=null;
   mic.addEventListener("click",function(){
-    if(busy)return;busy=true;AU.stopAudio();try{speechSynthesis.cancel();}catch(e){}
-    var rec=new SR();rec.lang=LANG.recog;rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=3;
-    mic.textContent="Te escucho…";out.innerHTML="";var got=false,done=false,lastTxt="";
-    var live=el("p",{cls:"plive"},[el("span",{cls:"plive-dot"}),el("span",{text:"Te escucho… empieza a hablar"})]);out.appendChild(live);
+    if(busy){if(stopNow)stopNow();return;}
+    busy=true;AU.stopAudio();try{speechSynthesis.cancel();}catch(e){}
+    // En iPhone/iPad el reconocimiento a veces no termina solo: se escucha en modo continuo
+    // y se corta tras un silencio, con el botón «Listo» o a los 12 s.
+    var ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+    var rec=new SR();rec.lang=LANG.recog;rec.interimResults=true;rec.continuous=ios;rec.maxAlternatives=3;
+    mic.textContent="■ Listo";out.innerHTML="";var got=false,done=false,lastTxt="",lastAlts=null,quiet=null,cap=null,ended=false;
+    var live=el("p",{cls:"plive"},[el("span",{cls:"plive-dot"}),el("span",{text:"Te escucho… lee la frase en voz alta y pulsa «Listo» al terminar"})]);out.appendChild(live);
+    function clearT(){clearTimeout(quiet);clearTimeout(cap);}
+    function wrapUp(){ // termina con lo último que se entendió, o avisa de que no se oyó nada
+      if(done)return;clearT();
+      if(lastAlts||lastTxt){finish(lastAlts||[lastTxt]);return;}
+      done=true;out.innerHTML="";
+      out.appendChild(el("p",{cls:"trap",text:ios?"No te oí. Revisa que el micrófono esté permitido para Safari y que el Dictado esté activado (Ajustes → General → Teclado → Activar Dictado). Luego pulsa «Decirla» y habla cerca del teléfono.":"No te oí. Pulsa «Decirla», habla cerca del micrófono y pulsa «Listo» al terminar."}));
+    }
+    stopNow=function(){if(done)return;try{rec.stop();}catch(e){}setTimeout(function(){if(!ended){try{rec.abort();}catch(e){}reset();}wrapUp();},1500);};
+    function reset(){busy=false;stopNow=null;mic.textContent="🎤 Decirla otra vez";}
+    cap=setTimeout(function(){if(stopNow)stopNow();},12000);
     rec.onresult=function(e){
       if(done)return;
       var res=e.results[e.results.length-1],txt="";
-      for(var k=0;k<e.results.length;k++)txt+=e.results[k][0].transcript;
-      txt=txt.trim();
-      if(!res.isFinal){
-        lastTxt=txt;
-        live.innerHTML="";live.appendChild(el("span",{cls:"plive-dot"}));
-        live.appendChild(el("span",{text:"Te entiendo: "}));live.appendChild(el("i",{text:"«"+txt+"…»"}));
-        var pr=X.pronounceScore(item.text,txt);
-        showWords(pr.words.map(function(w){return w.ok?w:{w:w.w,ok:null};}));
-        return;
-      }
-      var alts=Array.prototype.map.call(res,function(a){return a.transcript;});
-      if(e.results.length>1)alts=[txt].concat(alts);
-      finish(alts);
+      for(var k=0;k<e.results.length;k++)txt+=e.results[k][0].transcript+" ";
+      txt=txt.replace(/\s+/g," ").trim();if(!txt)return;
+      lastTxt=txt;
+      if(res.isFinal){var alts=Array.prototype.map.call(res,function(a){return a.transcript;});lastAlts=e.results.length>1?[txt]:alts;}
+      if(res.isFinal&&!rec.continuous){finish(lastAlts);return;}
+      live.innerHTML="";live.appendChild(el("span",{cls:"plive-dot"}));
+      live.appendChild(el("span",{text:"Te entiendo: "}));live.appendChild(el("i",{text:"«"+txt+"…»"}));
+      var pr=X.pronounceScore(item.text,txt);
+      showWords(pr.words.map(function(w){return w.ok?w:{w:w.w,ok:null};}));
+      if(pr.score>=0.999){if(stopNow)stopNow();return;} // ya dijo toda la frase
+      clearTimeout(quiet);quiet=setTimeout(function(){if(stopNow)stopNow();},ios?1800:2500);
     };
     function finish(alts){
-      done=true;got=true;try{rec.stop();}catch(err){}
+      if(done)return;done=true;got=true;clearT();try{rec.stop();}catch(err){}
       out.innerHTML="";
       var best=null,heard="";alts.forEach(function(t){var r=X.pronounceScore(item.text,t);if(!best||r.score>best.score){best=r;heard=t;}});
       showWords(best.words);var pct=Math.round(best.score*100);
@@ -1046,11 +1059,13 @@ function renderPronounce(box){
       track("pronounce",{level:item.lvl,score:pct});save();renderStats();
     }
     rec.onerror=function(e){
-      if(done)return;done=true;got=true;out.innerHTML="";
+      if(done)return;
+      if(e.error==="no-speech"||e.error==="aborted"){return;} // lo resuelve onend / wrapUp
+      done=true;got=true;clearT();out.innerHTML="";
       out.appendChild(el("p",{cls:"trap",text:pronError(e.error)}));
     };
-    rec.onend=function(){busy=false;mic.textContent="🎤 Decirla otra vez";if(!done&&lastTxt){finish([lastTxt]);return;}if(!got){out.innerHTML="";out.appendChild(el("p",{cls:"note",text:"No te oí. Pulsa «Decirla» y habla después del aviso."}));}};
-    try{rec.start();}catch(err){busy=false;mic.textContent="🎤 Decirla";}
+    rec.onend=function(){ended=true;reset();wrapUp();};
+    try{rec.start();}catch(err){clearT();reset();mic.textContent="🎤 Decirla";}
   });
   panel.appendChild(el("div",{cls:"row"},[mic,next,cnt]));
   panel.appendChild(out);
@@ -1786,7 +1801,7 @@ function initLeafFall(){
   leaves=initLeaves({
     message:leafMessage,
     enabled:function(){return S.leaves!==false;},
-    canFall:function(){var h=(location.hash||"#inicio").slice(1);return S.onboarded&&h!=="test"&&h!=="simulacro"&&!(h==="practica"&&S.pmode==="control");},
+    canFall:function(){var h=(location.hash||"#inicio").slice(1);return S.onboarded&&h!=="test"&&h!=="simulacro"&&h!=="hoy"&&!(h==="practica"&&(S.pmode==="control"||S.pmode==="pronuncia"));},
     onOpen:function(m){track("leaf",{title:m.title.slice(0,40)});}
   });
   initVoicePicker();

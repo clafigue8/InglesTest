@@ -1,6 +1,10 @@
 // Interfaz en inglés (cursos para angloparlantes). Clave: texto o fragmento en español tal como aparece
 // en pantalla; valor: su traducción. «Español» se refiere a la lengua materna del estudiante → «English».
 export const EN = {
+  "■ Listo": "■ Done", "Te escucho… lee la frase en voz alta y pulsa «Listo» al terminar": "Listening… read the sentence aloud and tap “Done” when you finish",
+  "No te oí. Revisa que el micrófono esté permitido para Safari y que el Dictado esté activado (Ajustes → General → Teclado → Activar Dictado). Luego pulsa «Decirla» y habla cerca del teléfono.": "I didn't hear you. Check that Safari is allowed to use the microphone and that Dictation is on (Settings → General → Keyboard → Enable Dictation). Then tap “Say it” and speak close to the phone.",
+  "No te oí. Pulsa «Decirla», habla cerca del micrófono y pulsa «Listo» al terminar.": "I didn't hear you. Tap “Say it”, speak close to the microphone and tap “Done” when you finish.",
+
   // Navegación y cabecera
   "Ir al inicio": "Go to home", "Plan": "Plan", "Test de nivel": "Level test", "Práctica": "Practice", "Práctica (": "Practice (",
   "Gramática": "Grammar", "Vocabulario": "Vocabulary", "Escritura": "Writing", "Conversación": "Conversation", "Recursos": "Resources",
