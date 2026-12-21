@@ -8,6 +8,7 @@ import * as M from "./motion.js";
 import { initLeaves } from "./leaves.js";
 import { FACTS } from "./lang/facts.js";
 import * as AU from "./audio.js";
+import * as AN from "./anim.js";
 function celebrate(t,n){burst(t,n);if(t&&t.getBoundingClientRect)M.flyToXP(t,STICKERS.star);}
 
 // Idioma del curso: ?lang=fr en la dirección o el último elegido (por defecto, "+LANG.lower+").
@@ -552,7 +553,8 @@ function renderGame(box){
   if(!GM)newGame();
   var panel=el("div",{cls:"panel qcard game"});box.appendChild(panel);
   if(GM.i>=GM.rounds.length){
-    panel.appendChild(el("div",{cls:"big",text:GM.ok>=4?"🏆":GM.ok>=2?"⭐":"💪"}));
+    var gbig=el("div",{cls:"big anim-big",text:GM.ok>=4?"🏆":GM.ok>=2?"⭐":"💪"});panel.appendChild(gbig);
+    if(GM.ok>=4){AN.play(gbig,"trofeo",{loop:false,still:0.9});if(!GM.party){GM.party=true;AN.confetti();}}
     panel.appendChild(el("h3",{text:"¡Juego terminado!"}));
     panel.appendChild(el("p",{text:GM.ok+"/"+GM.rounds.length+" rondas perfectas."}));
     panel.appendChild(el("div",{cls:"row"},[el("button",{cls:"btn",type:"button",text:"Jugar otra vez",onclick:function(){newGame();rePractice();}})]));
@@ -640,7 +642,7 @@ function wFinish(){
   var r=P.summarize(BANK,W.asked,W.prior),prev=currentTheta();track("control",{level:r.level,n:r.n,correct:r.correct});
   S.history=S.history||[];S.history.push({day:X.dayNumber(),theta:r.theta,level:r.level,kind:"control"});
   S.level=r.level;S.lastCheck=X.dayNumber();
-  W={phase:"done",r:r,prev:prev};addXP(r.correct*3);celebrate(null,14);save();renderStats();renderPlan();renderPractice();window.scrollTo(0,0);
+  W={phase:"done",r:r,prev:prev};addXP(r.correct*3);celebrate(null,14);AN.confetti();save();renderStats();renderPlan();renderPractice();window.scrollTo(0,0);
 }
 function progressChart(hist){
   if(!hist||!hist.length)return null;
@@ -1539,7 +1541,11 @@ function renderHome(){
   qb.appendChild(el("p",{cls:"q-en",text:"“"+q[0]+"”"}));
   qb.appendChild(el("p",{cls:"q-es",text:q[1]}));
   var hours=(S.minutes||0)/60,st=$("home-stats");st.innerHTML="";
-  [["Nivel",S.level||"—"],["Racha",streak()+(streak()===1?" día":" días")],["Horas",hours.toFixed(1)+" h"],["Plan",planPct()+"%"]].forEach(function(r){st.appendChild(el("div",{},[el("span",{cls:"label",text:r[0]}),el("b",{text:r[1]})]));});
+  [["Nivel",S.level||"—"],["Racha",streak()+(streak()===1?" día":" días")],["Horas",hours.toFixed(1)+" h"],["Plan",planPct()+"%"]].forEach(function(r,i){
+    var b=el("b",{text:r[1]});
+    if(i===1){var fire=el("span",{cls:"hfire","aria-hidden":"true"});b=el("b",{cls:"withfire"},[fire,el("span",{text:r[1]})]);AN.play(fire,streak()>0?"racha":"racha-apagada",{still:0.8});}
+    st.appendChild(el("div",{},[el("span",{cls:"label",text:r[0]}),b]));});
+  var hb=$("home-bunny");if(hb&&!hb.dataset.on){hb.dataset.on="1";AN.play(hb,"conejito",{still:0.6});}
   var th=currentTheta(),nx=th!=null?X.hoursToNext(th):null,txt,pct=planPct();
   if(!nx)txt="Haz el test de nivel para saber cuánto te falta para el siguiente nivel.";
   else if(!nx.to)txt="Estás en el nivel más alto. ¡Enhorabuena!";
@@ -1606,7 +1612,7 @@ function renderSession_(){
   home.appendChild(ul);
   var n=st.done.filter(Boolean).length,tot=st.ss.steps.length;
   if(st.next<0){
-    if(!st.ss.fin){st.ss.fin=true;addXP(20);track("session",{steps:tot});setTimeout(function(){celebrate($("home-session"),20);},50);try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}queueSync();}
+    if(!st.ss.fin){st.ss.fin=true;addXP(20);track("session",{steps:tot});setTimeout(function(){celebrate($("home-session"),20);AN.confetti();},50);try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}queueSync();}
     home.appendChild(el("p",{style:"font-weight:600",text:"¡Sesión completada! +20 XP. Vuelve mañana para la siguiente."}));
   }else home.appendChild(el("div",{cls:"row"},[el("button",{cls:"btn",type:"button",text:n?"Seguir: "+SESS_STEPS[st.ss.steps[st.next]].label:"Empezar: "+SESS_STEPS[st.ss.steps[st.next]].label,onclick:function(){goStep(st.ss.steps[st.next]);}}),el("span",{cls:"note",text:"Pasos hechos: "+n+"/"+tot})]));
   // Barra flotante en las demás pantallas mientras la sesión está en marcha.
@@ -1638,7 +1644,8 @@ function renderTodayBody(){
   var st=sessionState(),box=$("today-step");if(!st||!box)return;box.innerHTML="";
   var ss=st.ss;
   if(ss.cur<0||st.next<0){
-    box.appendChild(el("div",{cls:"panel today-done"},[el("div",{cls:"big",text:"🎉"}),el("h2",{text:"¡Sesión completada!"}),
+    var tbig=el("div",{cls:"big anim-big",text:"🎉"});AN.play(tbig,"conejito-saluda");
+    box.appendChild(el("div",{cls:"panel today-done"},[tbig,el("h2",{text:"¡Sesión completada!"}),
       el("p",{text:"Hiciste los "+ss.steps.length+" pasos de hoy y ganaste 20 XP extra. Vuelve mañana para la siguiente."}),
       el("div",{cls:"row",style:"justify-content:center"},[el("a",{cls:"btn",href:"#inicio",text:"Volver al inicio"})])]));
     renderTodayChrome();return;

@@ -630,3 +630,15 @@ body.in-today #today-step input[type=text]{flex:1 1 220px;min-width:0}
 .langsw.big{display:flex;width:auto}
 .langsw.big button{flex:1 1 auto;padding:8px 12px;white-space:nowrap}
 @media (max-width:380px){.langsw.big button{font-size:.92rem;padding:8px 10px}.langsw button{padding:5px 9px}}
+
+/* Animaciones Lottie */
+.lottie svg{display:block}
+.panel.hello{position:relative}
+.hello-bunny{position:absolute;top:6px;right:8px;width:84px;height:84px;pointer-events:none}
+.panel.hello h2,.panel.hello #home-date{padding-right:84px}
+.withfire{display:inline-flex;align-items:center;gap:2px}
+.hfire{display:inline-block;width:26px;height:26px;margin:-4px 0 -4px -4px}
+.anim-big.lottie{width:150px;height:150px;margin:0 auto;font-size:0}
+.lottie-confetti{position:fixed;inset:0;z-index:60;pointer-events:none}
+.lottie-confetti svg{width:100%!important;height:100%!important}
+@media (max-width:380px){.hello-bunny{width:64px;height:64px}.panel.hello h2,.panel.hello #home-date{padding-right:62px}}

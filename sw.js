@@ -24,7 +24,7 @@ self.addEventListener("message", (e) => {
 });
 
 function isMedia(url) {
-  return url.hostname === "fonts.gstatic.com" || /\/assets\/(audio|fondos|icon)\//.test(url.pathname);
+  return url.hostname === "fonts.gstatic.com" || /\/assets\/(audio|fondos|icon|anim)\//.test(url.pathname);
 }
 
 async function cacheFirst(req) {
