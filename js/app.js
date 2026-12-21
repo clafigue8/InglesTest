@@ -425,11 +425,13 @@ function renderDictation(box){
   sel.addEventListener("change",function(){S.dictLevel=sel.value;save();dictCur=null;rePractice();});
   var hint=el("p",{cls:"hint",text:"Escucha las veces que necesites y escribe exactamente lo que oyes, con todas las palabras. Entrena el oído y la ortografía a la vez; si fallas, la frase vuelve en tu repaso."});
   var head=el("h3",{text:"Dictado"});
-  var task=writeTask({accepted:[item.text],placeholder:"Escribe lo que oyes…",allowOverride:false,onDone:function(ok){logMin(1);S.dictDone=(S.dictDone||0)+1;track("dictation",{ok:ok,level:item.lvl});if(ok){addXP(8);}else{mistake({key:"d:"+item.id,kind:"d",ref:item.id});addXP(0);}}});
+  var dictOnDone=function(ok){logMin(1);S.dictDone=(S.dictDone||0)+1;track("dictation",{ok:ok,level:item.lvl});if(ok){addXP(8);}else{mistake({key:"d:"+item.id,kind:"d",ref:item.id});addXP(0);}};
+  var tapMode=fmtFor(item.id,2)===1&&tokens(item.text).length<=12;
+  var task=tapMode?orderTask({target:item.text,onDone:dictOnDone}):writeTask({accepted:[item.text],placeholder:"Escribe lo que oyes…",allowOverride:false,onDone:dictOnDone});
   var panel=el("div",{cls:"panel",style:"display:grid;gap:12px"},[
     el("div",{cls:"row",style:"justify-content:space-between"},[head,el("label",{cls:"row note"},[document.createTextNode("Nivel "),sel])]),
     hint,
-    el("span",{cls:"chip",text:"Frase de nivel "+item.lvl}),
+    el("span",{cls:"chip",text:"Frase de nivel "+item.lvl+(tapMode?" · ordena lo que oyes":"")}),
     audioButtons(item.text),
     task,
     el("div",{cls:"row"},[el("button",{cls:"btn ghost",type:"button",text:"Otra frase",onclick:function(){pickDict();rePractice();}}),el("span",{cls:"note",text:(S.dictDone||0)+" dictados hechos"})])
@@ -439,6 +441,142 @@ function renderDictation(box){
 
 /* ---------- Repaso de errores ---------- */
 var RV={list:null,i:0,ok:0};
+/* ---------- Ejercicios de tocar: elegir, ordenar, unir parejas, escuchar y elegir ---------- */
+// Elegir entre opciones. Si fallas, se tacha y vuelves a elegir; onDone(acertó a la primera).
+function choiceTask(opts){
+  var wrap=el("div",{cls:"wtask"}),list=el("div",{cls:"opts big chooser"}),why=el("p",{cls:"why",hidden:""}),tries=0,over=false;
+  shuffle(opts.options.map(function(o,k){return{o:o,ok:k===0};})).forEach(function(o){
+    var b=el("button",{cls:"opt",type:"button",text:o.o});
+    b.addEventListener("click",function(){
+      if(over)return;tries++;
+      if(opts.onPick)opts.onPick(o.o);
+      if(!o.ok){b.classList.add("wrong");b.disabled=true;why.textContent=opts.wrongMsg||"Casi. Vuelve a elegir.";why.hidden=false;return;}
+      over=true;b.classList.add("right");why.hidden=true;
+      Array.prototype.forEach.call(list.children,function(x){x.disabled=true;});
+      if(tries===1)celebrate(b);
+      if(opts.after)wrap.appendChild(opts.after());
+      opts.onDone&&opts.onDone(tries===1);
+    });
+    list.appendChild(b);
+  });
+  wrap.appendChild(list);wrap.appendChild(why);
+  wrap.focusInput=function(){};
+  return wrap;
+}
+function tokens(s){return s.trim().split(/\s+/);}
+// Ordenar una frase tocando las palabras.
+function orderTask(opts){
+  var target=opts.target,words=tokens(target),wrap=el("div",{cls:"wtask"});
+  var line=el("div",{cls:"oline","aria-label":"Tu frase"}),bank=el("div",{cls:"obank"}),out=el("div",{cls:"wout"});
+  var check=el("button",{cls:"btn",type:"button",text:"Comprobar",disabled:""}),retry=false,over=false;
+  function build(){
+    line.innerHTML="";bank.innerHTML="";check.disabled=true;out.innerHTML="";
+    var order=shuffle(words.map(function(w,i){return{w:w,i:i};}));
+    if(words.length>1&&order.every(function(x,k){return x.i===k;}))order.reverse();
+    order.forEach(function(x){
+      var t=el("button",{cls:"tile",type:"button",text:x.w});
+      t.addEventListener("click",function(){if(over)return;(t.parentNode===bank?line:bank).appendChild(t);check.disabled=bank.children.length>0;});
+      bank.appendChild(t);
+    });
+  }
+  check.addEventListener("click",function(){
+    if(over)return;over=true;check.disabled=true;
+    var got=Array.prototype.map.call(line.children,function(t){return t.textContent;}).join(" ");
+    var ok=X.isAccepted(got,[target].concat(opts.accepted||[]));
+    out.innerHTML="";
+    if(ok){line.classList.add("good");out.appendChild(el("p",{cls:"verdict ok",text:"¡Correcto!"}));celebrate(check);if(opts.speak)speakSeq([target]);if(retry)out.appendChild(el("p",{cls:"note",text:"¡Bien! Esta frase volverá en tu repaso para que se te quede."}));else opts.onDone&&opts.onDone(true);return;}
+    line.classList.add("badline");
+    out.appendChild(el("p",{cls:"verdict bad",text:"Casi. La frase correcta:"}));
+    out.appendChild(el("p",{cls:"model",text:target}));
+    var row=el("div",{cls:"row"});
+    row.appendChild(el("button",{cls:"btn ghost",type:"button",text:"Reintentar",onclick:function(){retry=true;over=false;line.classList.remove("badline");build();}}));
+    out.appendChild(row);
+    if(!retry)opts.onDone&&opts.onDone(false);
+  });
+  build();
+  wrap.appendChild(line);wrap.appendChild(bank);wrap.appendChild(el("div",{cls:"row"},[check]));wrap.appendChild(out);
+  wrap.focusInput=function(){};
+  return wrap;
+}
+// Unir parejas: palabra en el idioma ↔ significado.
+function matchTask(opts){
+  var pairs=opts.pairs,wrap=el("div",{cls:"wtask"}),grid=el("div",{cls:"mgrid"}),L=el("div",{cls:"mcol"}),R=el("div",{cls:"mcol"});
+  var sel=null,left=pairs.length,miss=0,info=el("p",{cls:"note",text:"Toca una palabra y luego su significado."});
+  function pick(b){
+    if(b.disabled)return;
+    if(!sel||sel.dataset.side===b.dataset.side){if(sel)sel.classList.remove("sel");sel=b;b.classList.add("sel");if(b.dataset.side==="a"&&opts.speak)speakSeq([b.textContent]);return;}
+    var a=sel;sel.classList.remove("sel");sel=null;
+    if(a.dataset.k===b.dataset.k){
+      [a,b].forEach(function(x){x.classList.add("right");x.disabled=true;});left--;
+      if(!left){info.textContent=miss?"¡Hecho! Con "+miss+(miss===1?" fallo.":" fallos."):"¡Perfecto, sin fallos!";celebrate(b);opts.onDone&&opts.onDone(miss);}
+    }else{
+      miss++;[a,b].forEach(function(x){x.classList.add("wrong");setTimeout(function(){x.classList.remove("wrong");},500);});
+    }
+  }
+  shuffle(pairs.map(function(p,k){return{t:p[0],k:k};})).forEach(function(x){var b=el("button",{cls:"opt mopt",type:"button",text:x.t});b.dataset.k=x.k;b.dataset.side="a";b.addEventListener("click",function(){pick(b);});L.appendChild(b);});
+  shuffle(pairs.map(function(p,k){return{t:p[1],k:k};})).forEach(function(x){var b=el("button",{cls:"opt mopt",type:"button",text:x.t});b.dataset.k=x.k;b.dataset.side="b";b.addEventListener("click",function(){pick(b);});R.appendChild(b);});
+  grid.appendChild(L);grid.appendChild(R);wrap.appendChild(info);wrap.appendChild(grid);
+  wrap.focusInput=function(){};
+  return wrap;
+}
+// Formato que toca hoy para un elemento: alterna escribir y tocar para que no sea siempre lo mismo.
+function fmtFor(key,n){var h=0,s=String(key)+":"+X.dayNumber();for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return Math.abs(h)%n;}
+function otherMeanings(v,n){
+  var lv=cardLevel(v),pool=deck().filter(function(c){return c.es&&c.es!==v.es&&c.en!==v.en;});
+  var same=pool.filter(function(c){return cardLevel(c)===lv;});
+  return shuffle(same.length>=n?same:pool).slice(0,n);
+}
+function otherSentences(d,n){
+  var pool=DICT.filter(function(x){return x.text!==d.text&&x.lvl===d.lvl;});if(pool.length<n)pool=DICT.filter(function(x){return x.text!==d.text;});
+  return shuffle(pool).slice(0,n).map(function(x){return x.text;});
+}
+var GAME_KINDS=["parejas","ordena","significado","escucha"];
+var GM=null;
+// Juego: 5 rondas variadas con tus palabras y frases.
+function newGame(){
+  var lv=String(S.level||"A2").slice(0,2),seen=deck().filter(function(c){return S.cards[c.key]&&c.es&&c.en.length<28&&c.es.length<34;});
+  var pool=seen.length>=8?seen:deck().filter(function(c){return cardLevel(c)===lv&&c.en.length<28&&c.es.length<34;});
+  var trs=[];TR.forEach(function(l,i){if(Math.abs(ORDER.indexOf(G[i].l)-ORDER.indexOf(lv))<=1)l.forEach(function(t){var n=tokens(t.en[0]).length;if(n>=3&&n<=10)trs.push(t);});});
+  if(!trs.length)TR.forEach(function(l){l.forEach(function(t){trs.push(t);});});
+  var dict=DICT.filter(function(d){var n=tokens(d.text).length;return n>=4&&n<=12&&Math.abs(ORDER.indexOf(d.lvl)-ORDER.indexOf(lv))<=1;});
+  var rounds=["parejas","ordena","significado","escucha","ordena"];
+  GM={i:0,ok:0,rounds:rounds.map(function(k){
+    if(k==="parejas")return{k:k,pairs:shuffle(pool).slice(0,5).map(function(c){return[c.en,c.es];})};
+    if(k==="ordena"){var t=trs[Math.floor(Math.random()*trs.length)];return{k:k,es:t.es,en:t.en};}
+    if(k==="significado"){var v=pool[Math.floor(Math.random()*pool.length)];return{k:k,v:v,opts:[v.es].concat(otherMeanings(v,3).map(function(c){return c.es;}))};}
+    var d=dict[Math.floor(Math.random()*dict.length)]||DICT[0];return{k:k,d:d,opts:[d.text].concat(otherSentences(d,2))};
+  })};
+}
+var GAME_TITLE={parejas:"Une las parejas",ordena:"Ordena la frase",significado:"¿Qué significa?",escucha:"Escucha y elige"};
+function renderGame(box){
+  if(!GM)newGame();
+  var panel=el("div",{cls:"panel qcard game"});box.appendChild(panel);
+  if(GM.i>=GM.rounds.length){
+    panel.appendChild(el("div",{cls:"big",text:GM.ok>=4?"🏆":GM.ok>=2?"⭐":"💪"}));
+    panel.appendChild(el("h3",{text:"¡Juego terminado!"}));
+    panel.appendChild(el("p",{text:GM.ok+"/"+GM.rounds.length+" rondas perfectas."}));
+    panel.appendChild(el("div",{cls:"row"},[el("button",{cls:"btn",type:"button",text:"Jugar otra vez",onclick:function(){newGame();rePractice();}})]));
+    return;
+  }
+  var r=GM.rounds[GM.i],next=el("button",{cls:"btn",type:"button",text:GM.i+1<GM.rounds.length?"Siguiente →":"Ver resultado",hidden:""});
+  panel.appendChild(el("div",{cls:"row",style:"justify-content:space-between"},[el("span",{cls:"label",text:"Ronda "+(GM.i+1)+" de "+GM.rounds.length}),el("span",{cls:"chip",text:GAME_TITLE[r.k]})]));
+  function fin(perfect){if(perfect){GM.ok++;addXP(5);}else addXP(1);logMin(0.5);next.hidden=false;
+    if(GM.i+1>=GM.rounds.length){S.gameDone=(S.gameDone||0)+1;track("game",{ok:GM.ok});save();}}
+  if(r.k==="parejas"){panel.appendChild(el("h3",{text:"Une cada palabra con su significado"}));panel.appendChild(matchTask({pairs:r.pairs,speak:true,onDone:function(m){fin(m===0);}}));}
+  else if(r.k==="ordena"){panel.appendChild(el("p",{cls:"qtext es",text:r.es}));panel.appendChild(orderTask({target:r.en[0],accepted:r.en.slice(1),speak:true,onDone:fin}));}
+  else if(r.k==="significado"){
+    panel.appendChild(el("div",{cls:"tword",text:r.v.en}));
+    panel.appendChild(el("div",{cls:"row"},[el("button",{cls:"btn ghost",type:"button",text:"🔊 Escuchar",onclick:function(){speakSeq([r.v.en]);}})]));
+    panel.appendChild(choiceTask({options:r.opts,onDone:fin,after:function(){return r.v.eg?el("p",{cls:"teg",text:r.v.eg}):el("span");}}));
+  }else{
+    panel.appendChild(el("p",{cls:"note",text:"Pulsa escuchar y toca la frase que oíste."}));
+    panel.appendChild(audioButtons(r.d.text));
+    panel.appendChild(choiceTask({options:r.opts,onDone:fin}));
+  }
+  next.addEventListener("click",function(){GM.i++;rePractice();});
+  panel.appendChild(el("div",{cls:"row"},[next]));
+}
+
 function renderReview(box){
   var today=X.dayNumber();
   if(!RV.list){RV.list=X.dueItems(S.review||[],today).slice(0,20).map(function(q){return q.key;});RV.i=0;RV.ok=0;}
@@ -455,8 +593,8 @@ function renderReview(box){
   }
   var key=RV.list[RV.i],q=(S.review||[]).find(function(x){return x.key===key;});
   if(!q){RV.i++;renderReview(box);return;}
-  var verdict=null,next=el("button",{cls:"btn",type:"button",text:"Siguiente",hidden:""});
-  var kids=[el("div",{cls:"row",style:"justify-content:space-between"},[el("span",{cls:"label",text:"Repaso "+(RV.i+1)+" de "+RV.list.length}),el("span",{cls:"chip",text:q.kind==="g"?"Completa sin opciones":q.kind==="t"?"Traduce":"Dictado"})])];
+  var verdict=null,chipEl,chipTxt=null,next=el("button",{cls:"btn",type:"button",text:"Siguiente",hidden:""});
+  var kids=[el("div",{cls:"row",style:"justify-content:space-between"},[el("span",{cls:"label",text:"Repaso "+(RV.i+1)+" de "+RV.list.length}),chipEl=el("span",{cls:"chip",text:q.kind==="g"?"Completa sin opciones":q.kind==="t"?"Traduce":"Dictado"})])];
   var task,topic=null;
   var cb={onDone:function(ok){verdict=ok;next.hidden=false;next.focus({preventScroll:true});},onChange:function(ok){verdict=ok;}};
   if(q.kind==="g"&&G[q.ref[0]]&&G[q.ref[0]].q[q.ref[1]]){
@@ -467,15 +605,20 @@ function renderReview(box){
     var nw=per.reduce(function(a,b){return a+b;},0),filled=it[0];gaps.forEach(function(g2){filled=filled.replace("___",g2);});
     kids.push(el("p",{cls:"hintline"},[el("span",{text:"💡 Pista: "}),el("b",{text:G[topic].t}),el("span",{text:nw>1?" · faltan "+nw+" palabras":" · falta 1 palabra"})]));
     kids.push(gapText(it[0],per));
-    task=writeTask(Object.assign({accepted:gaps.length>1?[gaps.join(" "),filled]:[gaps[0],filled],placeholder:nw>1?"Escribe "+nw+" palabras…":"Escribe 1 palabra…"},cb));
+    if(fmtFor(key,2)===1&&it[1].length>1){chipTxt="Elige la respuesta";task=choiceTask(Object.assign({options:it[1],wrongMsg:"Casi. Piensa en la regla y vuelve a elegir."},cb));}
+    else task=writeTask(Object.assign({accepted:gaps.length>1?[gaps.join(" "),filled]:[gaps[0],filled],placeholder:nw>1?"Escribe "+nw+" palabras…":"Escribe 1 palabra…"},cb));
   }else if(q.kind==="t"&&TR[q.ref[0]]&&TR[q.ref[0]][q.ref[1]]){
     var t=TR[q.ref[0]][q.ref[1]];topic=q.ref[0];
     kids.push(el("p",{cls:"qtext es",text:t.es}));
-    task=writeTask(Object.assign({prompt:t.es,accepted:t.en,allowClaude:true},cb));
+    var tn=tokens(t.en[0]).length;
+    if(fmtFor(key,2)===1&&tn>=3&&tn<=12){chipTxt="Ordena la frase";task=orderTask(Object.assign({target:t.en[0],accepted:t.en.slice(1),speak:true},cb));}
+    else task=writeTask(Object.assign({prompt:t.es,accepted:t.en,allowClaude:true},cb));
   }else if(q.kind==="d"&&DICT_BY[q.ref]){
     var d=DICT_BY[q.ref];kids.push(audioButtons(d.text));
-    task=writeTask(Object.assign({accepted:[d.text],placeholder:"Escribe lo que oyes…",allowOverride:false},cb));
+    if(fmtFor(key,2)===1){chipTxt="Escucha y elige";task=choiceTask(Object.assign({options:[d.text].concat(otherSentences(d,2))},cb));}
+    else task=writeTask(Object.assign({accepted:[d.text],placeholder:"Escribe lo que oyes…",allowOverride:false},cb));
   }else{unMistake(key);RV.i++;renderReview(box);return;}
+  if(chipTxt)chipEl.textContent=chipTxt;
   kids.push(task);
   if(topic!=null&&q.kind!=="g")kids.push(el("p",{cls:"note"},[document.createTextNode("Tema: "),el("a",{href:"#gramatica",text:G[topic].t,onclick:function(){S.gsel=topic;save();}})]));
   next.addEventListener("click",function(){X.gradeReview(S.review,key,!!verdict,X.dayNumber());track("review",{kind:q.kind,ok:!!verdict});if(verdict)RV.ok++;logMin(1);addXP(verdict?6:0);RV.i++;renderBadge();rePractice();});
@@ -548,12 +691,12 @@ function renderWeekly(box){
 }
 
 /* ---------- Pestaña Práctica ---------- */
-var PMODES=[["repaso","Repaso de errores"],["lectura","Lectura"],["dictado","Dictado"],["pronuncia","Pronunciación"],["control","Control semanal"]];
+var PMODES=[["juego","Juegos"],["repaso","Repaso de errores"],["lectura","Lectura"],["dictado","Dictado"],["pronuncia","Pronunciación"],["control","Control semanal"]];
 function renderPractice(){
   var seg=$("pmodes");seg.innerHTML="";var cur=S.pmode||"repaso";
   PMODES.forEach(function(m){var label=m[1]+(m[0]==="repaso"&&dueCount()?" ("+dueCount()+")":"");seg.appendChild(el("button",{type:"button","aria-pressed":String(cur===m[0]),text:label,onclick:function(){S.pmode=m[0];save();renderPractice();}}));});
   var box=$("practicebox");box.innerHTML="";
-  if(cur==="lectura")renderReading(box);else if(cur==="dictado")renderDictation(box);else if(cur==="pronuncia")renderPronounce(box);else if(cur==="control")renderWeekly(box);else renderReview(box);
+  if(cur==="juego")renderGame(box);else if(cur==="lectura")renderReading(box);else if(cur==="dictado")renderDictation(box);else if(cur==="pronuncia")renderPronounce(box);else if(cur==="control")renderWeekly(box);else renderReview(box);
 }
 
 /* ---------- Mi examen: fecha, cuenta atrás y ritmo necesario ---------- */
@@ -1418,21 +1561,23 @@ var SESS_STEPS={
   dictado:{label:"Dictado",go:function(){S.pmode="dictado";return "#practica";},done:function(x){return (S.dictDone||0)>x.dict;}},
   pronuncia:{label:"Pronunciación",go:function(){S.pmode="pronuncia";return "#practica";},done:function(x){return (S.pronDone||0)>x.pron;}},
   lectura:{label:"Lectura",go:function(){S.pmode="lectura";S.rsel=null;return "#practica";},done:function(x){return (S.readDone||0)>x.read;}},
+  juego:{label:"Juego",go:function(){S.pmode="juego";return "#practica";},done:function(x){return (S.gameDone||0)>(x.game||0);}},
   gramatica:{label:"Gramática de tu unidad",go:function(){var w=weekInfo(curUnit());if(w&&w.g!=null)S.gsel=w.g;return "#gramatica";},done:function(x){return (S.gramDone||0)>x.gram;}}
 };
 function sessionToday(){return S.sess&&S.sess.day===today()?S.sess:null;}
 function newSession(){
-  var due=dueCount(),steps=[],x={due:due,target:Math.min(due,5),newAt:newToday(),dict:S.dictDone||0,pron:S.pronDone||0,read:S.readDone||0,gram:S.gramDone||0};
+  var due=dueCount(),steps=[],x={due:due,target:Math.min(due,5),newAt:newToday(),dict:S.dictDone||0,game:S.gameDone||0,pron:S.pronDone||0,read:S.readDone||0,gram:S.gramDone||0};
   if(due)steps.push("repaso");
   var left=NEW_PER_DAY[modeKey()]-newToday();x.target2=Math.min(10,Math.max(0,left));
   if(x.target2>0)steps.push("palabras");
+  steps.push("juego");
   steps.push("dictado");
   if(window.SpeechRecognition||window.webkitSpeechRecognition)steps.push("pronuncia");
   steps.push(X.dayNumber()%2?"lectura":"gramatica");
   S.sess={day:today(),steps:steps,x:x,fin:false,cur:0};save();
 }
 function stepDone(k,x){return SESS_STEPS[k].done(x);}
-var STEP_VIEW={repaso:["practica","repaso"],palabras:["vocabulario"],dictado:["practica","dictado"],pronuncia:["practica","pronuncia"],lectura:["practica","lectura"],gramatica:["gramatica"]};
+var STEP_VIEW={repaso:["practica","repaso"],juego:["practica","juego"],palabras:["vocabulario"],dictado:["practica","dictado"],pronuncia:["practica","pronuncia"],lectura:["practica","lectura"],gramatica:["gramatica"]};
 function sessionState(){var ss=sessionToday();if(!ss)return null;var d=ss.steps.map(function(k){return stepDone(k,ss.x);});return{ss:ss,done:d,next:d.indexOf(false)};}
 function goStep(k){var ss=sessionToday();if(ss){ss.cur=ss.steps.indexOf(k);todayCard=null;todayFlip=false;todayGQ=null;}save();if(location.hash==="#hoy")renderToday();else location.hash="#hoy";window.scrollTo(0,0);}
 function stepLabel(k,x){return SESS_STEPS[k].label+(k==="repaso"?" ("+x.target+")":k==="palabras"?" ("+x.target2+")":"");}
@@ -1505,6 +1650,7 @@ function renderTodayBody(){
   else if(k==="lectura"){if(!S.rsel){var r=suggestedReading();if(r)S.rsel=r.id;}renderReading(box);}
   else if(k==="gramatica")renderTodayGrammar(box);
   else if(k==="palabras")renderTodayCards(box,ss.x);
+  else if(k==="juego"){if(GM&&GM.i>=GM.rounds.length&&!stepDone("juego",ss.x))GM=null;renderGame(box);}
   renderTodayChrome();
 }
 function renderTodayChrome(){
@@ -1536,6 +1682,24 @@ function renderTodayCards(box,x){
   if(!todayCard||!isNewCard(todayCard)){todayCard=unseenCards(deck())[0]||null;todayFlip=false;}
   var v=todayCard;if(!v){panel.appendChild(el("p",{text:"No quedan palabras nuevas."}));return;}
   panel.appendChild(el("div",{cls:"row",style:"justify-content:space-between"},[el("span",{cls:"label",text:"Palabra nueva "+(learned+1)+" de "+target}),el("span",{cls:"chip",text:cardLevel(v)+(v.theme?" · "+v.theme:"")})]));
+  var fmt=(learned+(X.dayNumber()%3))%3;
+  if(fmt>0&&!todayFlip){
+    var nx=el("button",{cls:"btn",type:"button",text:"Siguiente →",hidden:""}),res=null;
+    nx.addEventListener("click",function(){gradeCard(v,res);todayCard=null;save();renderTodayBody();});
+    if(fmt===1){
+      panel.appendChild(el("div",{cls:"tword",text:v.en}));
+      panel.appendChild(el("div",{cls:"row"},[el("button",{cls:"btn ghost",type:"button",text:"🔊 Escuchar",onclick:function(){speakSeq([v.en]);}})]));
+      panel.appendChild(el("p",{cls:"note",text:"¿Qué significa? Elige una opción."}));
+      panel.appendChild(choiceTask({options:[v.es].concat(otherMeanings(v,3).map(function(c){return c.es;})),onDone:function(ok){res=ok;nx.hidden=false;},after:function(){return v.eg?el("p",{cls:"teg",text:v.eg}):el("span");}}));
+    }else{
+      panel.appendChild(el("div",{cls:"tmean",text:v.es}));
+      panel.appendChild(el("p",{cls:"note",text:"Escucha y toca la palabra que significa esto."}));
+      panel.appendChild(el("div",{cls:"row"},[el("button",{cls:"btn ghost",type:"button",text:"🔊 Escuchar",onclick:function(){speakSeq([v.en]);}})]));
+      setTimeout(function(){speakSeq([v.en]);},250);
+      panel.appendChild(choiceTask({options:[v.en].concat(otherMeanings(v,3).map(function(c){return c.en;})),onDone:function(ok){res=ok;nx.hidden=false;},after:function(){return v.eg?el("p",{cls:"teg",text:v.eg}):el("span");}}));
+    }
+    panel.appendChild(el("div",{cls:"row"},[nx]));return;
+  }
   panel.appendChild(el("div",{cls:"tword",text:v.en}));
   if(todayFlip){panel.appendChild(el("div",{cls:"tmean",text:v.es}));if(v.eg)panel.appendChild(el("div",{cls:"teg",text:v.eg}));}
   else panel.appendChild(el("p",{cls:"note",text:"¿Qué significa? Dilo en voz alta y gira la tarjeta."}));
