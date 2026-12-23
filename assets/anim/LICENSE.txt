@@ -11,7 +11,7 @@ Se distribuyen bajo la licencia que sigue, igual que el original.
 - assets/anim/trofeo.json: «Trophy cup» (LottieFiles, https://assets-v2.lottiefiles.com/a/8d950d30-dd77-11ee-89bb-5b8796f0f249/WrtzOSPqC5.lottie)
 - assets/anim/conejito-saluda.json: «Easter Bunny Boy waving» (LottieFiles, https://assets-v2.lottiefiles.com/a/150a5828-d748-11ee-8161-d7f303f08eb5/aqFaJMIzg7.lottie)
 
-El reproductor js/vendor/lottie_light.min.js es lottie-web 5.13.0 (licencia MIT, Copyright (c) 2015 Bodymovin).
+El reproductor js/vendor/lottie_light.min.js es lottie-web 5.12.2 (licencia MIT, Copyright (c) 2015 Bodymovin).
 
 ----------------------------------------------------------------------
 

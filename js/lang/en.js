@@ -319,7 +319,9 @@ const VOCAB_LEVELS=(function(){
   VOCAB_A1.concat(VOCAB_A2,VOCAB_B1,VOCAB_B2).forEach((v)=>{const k=v[2].toLowerCase();if(seen.has(k))return;seen.add(k);out.push([v[0]+" esencial",v[2],v[3],v[4],v[1]]);});
   return out;
 })();
-export const V2=V2_BC.concat(V2_AB,VOCAB_LEVELS);
+import { CHUNKS, CHUNK_CARDS } from "./chunks-en.js";
+export { CHUNKS };
+export const V2=V2_BC.concat(V2_AB,VOCAB_LEVELS,CHUNK_CARDS);
 export const SCENES=SCENES_AB.concat(SCENES_BC);
 export const PROMPTS=PROMPTS_AB.concat(PROMPTS_BC);
 

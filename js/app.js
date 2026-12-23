@@ -19,7 +19,7 @@ var LANG_CODE=(function(){var ok=function(c){return LANGS.some(function(l){retur
 const L=await import("./lang/"+LANG_CODE+".js");
 var COURSE=LANGS.filter(function(l){return l.code===LANG_CODE;})[0],UI_LOCALE=COURSE.ui||"es";
 if(COURSE.ui){const I=await import("./i18n.js"),D=await import("./i18n-"+COURSE.ui+".js");I.startUI(COURSE.ui,D.EN);}
-var READINGS=L.READINGS||[],PHASES=L.PHASES,BANK=L.BANK,G=L.G,V=L.V,V2=L.V2,TR=L.TR,CATS=L.CATS,PROMPTS=L.PROMPTS,SCENES=L.SCENES,LANG=L.LANG;
+var READINGS=L.READINGS||[],CHUNKS=L.CHUNKS||[],PHASES=L.PHASES,BANK=L.BANK,G=L.G,V=L.V,V2=L.V2,TR=L.TR,CATS=L.CATS,PROMPTS=L.PROMPTS,SCENES=L.SCENES,LANG=L.LANG;
 await AU.loadAudio(LANG.speech);
 X.setLang(LANG_CODE);
 function switchLang(code){if(code===LANG_CODE)return;try{localStorage.setItem("learningall:lang",code);}catch(e){}
@@ -502,7 +502,7 @@ function orderTask(opts){
 // Unir parejas: palabra en el idioma ↔ significado.
 function matchTask(opts){
   var pairs=opts.pairs,wrap=el("div",{cls:"wtask"}),grid=el("div",{cls:"mgrid"}),L=el("div",{cls:"mcol"}),R=el("div",{cls:"mcol"});
-  var sel=null,left=pairs.length,miss=0,info=el("p",{cls:"note",text:"Toca una palabra y luego su significado."});
+  var sel=null,left=pairs.length,miss=0,info=el("p",{cls:"note",text:opts.hint||"Toca una palabra y luego su significado."});
   function pick(b){
     if(b.disabled)return;
     if(!sel||sel.dataset.side===b.dataset.side){if(sel)sel.classList.remove("sel");sel=b;b.classList.add("sel");if(b.dataset.side==="a"&&opts.speak)speakSeq([b.textContent]);return;}
@@ -541,14 +541,17 @@ function newGame(){
   if(!trs.length)TR.forEach(function(l){l.forEach(function(t){trs.push(t);});});
   var dict=DICT.filter(function(d){var n=tokens(d.text).length;return n>=4&&n<=12&&Math.abs(ORDER.indexOf(d.lvl)-ORDER.indexOf(lv))<=1;});
   var rounds=["parejas","ordena","significado","escucha","ordena"];
+  // Una de cada tres partidas (desde A2) cambia la última ronda por la de frases naturales.
+  if(CHUNKS.length&&ORDER.indexOf(lv)>=1&&(S.gameDone||0)%3===0)rounds[4]="natural";
   GM={i:0,ok:0,rounds:rounds.map(function(k){
     if(k==="parejas")return{k:k,pairs:shuffle(pool).slice(0,5).map(function(c){return[c.en,c.es];})};
+    if(k==="natural")return{k:k,pairs:shuffle(CHUNKS.slice()).slice(0,4).map(function(c){return[c[0],c[1]];})};
     if(k==="ordena"){var t=trs[Math.floor(Math.random()*trs.length)];return{k:k,es:t.es,en:t.en};}
     if(k==="significado"){var v=pool[Math.floor(Math.random()*pool.length)];return{k:k,v:v,opts:[v.es].concat(otherMeanings(v,3).map(function(c){return c.es;}))};}
     var d=dict[Math.floor(Math.random()*dict.length)]||DICT[0];return{k:k,d:d,opts:[d.text].concat(otherSentences(d,2))};
   })};
 }
-var GAME_TITLE={parejas:"Une las parejas",ordena:"Ordena la frase",significado:"¿Qué significa?",escucha:"Escucha y elige"};
+var GAME_TITLE={parejas:"Une las parejas",ordena:"Ordena la frase",significado:"¿Qué significa?",escucha:"Escucha y elige",natural:"Suena más natural"};
 function renderGame(box){
   if(!GM)newGame();
   var panel=el("div",{cls:"panel qcard game"});box.appendChild(panel);
@@ -565,6 +568,7 @@ function renderGame(box){
   function fin(perfect){if(perfect){GM.ok++;addXP(5);}else addXP(1);logMin(0.5);next.hidden=false;
     if(GM.i+1>=GM.rounds.length){S.gameDone=(S.gameDone||0)+1;track("game",{ok:GM.ok});save();}}
   if(r.k==="parejas"){panel.appendChild(el("h3",{text:"Une cada palabra con su significado"}));panel.appendChild(matchTask({pairs:r.pairs,speak:true,onDone:function(m){fin(m===0);}}));}
+  else if(r.k==="natural"){panel.appendChild(el("h3",{text:"Une cada frase natural con su forma sencilla"}));panel.appendChild(matchTask({pairs:r.pairs,speak:true,hint:"Las dos formas son correctas. La de la izquierda suena más natural en una charla informal.",onDone:function(m){fin(m===0);}}));}
   else if(r.k==="ordena"){panel.appendChild(el("p",{cls:"qtext es",text:r.es}));panel.appendChild(orderTask({target:r.en[0],accepted:r.en.slice(1),speak:true,onDone:fin}));}
   else if(r.k==="significado"){
     panel.appendChild(el("div",{cls:"tword",text:r.v.en}));
